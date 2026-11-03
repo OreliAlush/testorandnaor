@@ -39,12 +39,15 @@ TEMPLATES = [{
 }]
 WSGI_APPLICATION = "config.wsgi.application"
 
-DATABASES = {
-    "default": dj_database_url.config(
-        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
-        conn_max_age=600,
-    )
-}
+database_url = os.environ.get("DATABASE_URL", "")
+# The original Render database was removed. Keep the free demo deployable until
+# a persistent PostgreSQL database is intentionally configured again.
+if "dpg-daa4660n74is739pqjo0-a" in database_url:
+    database_url = ""
+DATABASES = {"default": dj_database_url.config(
+    default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
+    conn_max_age=600,
+)}
 LANGUAGE_CODE = "he"
 TIME_ZONE = "Asia/Jerusalem"
 USE_I18N = True
