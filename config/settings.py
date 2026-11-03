@@ -45,6 +45,7 @@ database_url = os.environ.get("DATABASE_URL", "")
 if "dpg-daa4660n74is739pqjo0-a" in database_url:
     database_url = ""
 DATABASES = {"default": dj_database_url.config(
+    url=database_url or None,
     default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
     conn_max_age=600,
 )}
