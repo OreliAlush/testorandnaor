@@ -43,6 +43,21 @@
   const scanCapture = document.querySelector("#scan-capture");
   const scanClose = document.querySelector("#scan-close");
   const data = { name: config.customerName || "", width: "", length: "", height: "" };
+  const pergolaQuestions = [
+    ["purpose", "למה הפרגולה תשמש? למשל פינת ישיבה, אחסון או חנייה.", "ספרו איך תרצו להשתמש בה", "שימוש בפרגולה"],
+    ["placement", "איפה מתקינים — בחצר, במרפסת או על הגג?", "מיקום הפרגולה בשטח", "מיקום ההתקנה"],
+    ["floor", "באיזו קומה תהיה הפרגולה? אפשר לכתוב קומת קרקע.", "למשל: קומת קרקע או קומה 3", "קומה"],
+    ["crane", "אם יהיה צורך במנוף, האם יש גישה לרכב סמוך לשטח? אם לא בטוחים, כתבו ׳לא יודע׳ — בעל העסק יבדוק.", "תארו את הגישה לשטח", "גישה למנוף"],
+    ["design", "איזה מראה וחומר תרצו לפרגולה? בהמשך אפשר לצרף תמונת דוגמה. גם ׳אשמח להמלצה׳ מתאים.", "למשל: אלומיניום בגוון עץ", "מראה וחומר מועדפים"],
+    ["roofing", "תרצו גם הגנה מגשם או הצללה בלבד? אם יש העדפה לקירוי, למשל סנטף, ספרו לי.", "סנטף, קירוי אחר, הצללה בלבד או התייעצות", "קירוי והצללה"],
+    ["electricity", "האם צריך תאורה, שקעים, מאוורר או הכנה לחשמל? האם חשוב שהחיווט יהיה נסתר?", "מה נדרש בחשמל, או ללא חשמל", "חשמל וחיווט"],
+  ];
+  let pergolaFlow = false;
+  let lastQuestion = "";
+  let detectedCategory = "";
+  const conversation = [];
+  const inspiration = document.querySelector("#assistant-inspiration");
+  const progress = document.querySelector("#assistant-progress");
   const projectFiles = [];
   const captions = new Map();
   const measurementSources = new Set();
@@ -74,17 +89,20 @@
   };
   const ask = () => {
     const [key, question, placeholder] = questions[step];
+    lastQuestion = question;
+    progress.textContent = key === "photos" ? "02 / תמונות ומידות" : ["name", "phone", "email"].includes(key) ? "03 / פרטים וסיכום" : "01 / מכירים את הפרויקט";
     addMessage(question, "bot");
     input.placeholder = placeholder;
     input.type = key === "phone" ? "tel" : "text";
     input.inputMode = key === "phone" ? "tel" : key === "email" ? "email" : "text";
-    input.maxLength = key === "project" || key === "details" ? 4000 : key === "email" ? 254 : 100;
+    input.maxLength = key === "project" || key === "details" ? 4000 : key === "email" ? 254 : pergolaQuestions.some(([field]) => field === key) ? 1000 : 100;
     upload.hidden = key !== "photos";
     compose.hidden = key === "photos";
-    if (key !== "photos") input.focus();
+    if (key !== "photos" && step > 0) input.focus({ preventScroll: true });
   };
   const categorySlug = (value) => {
     if (config.categorySlug) return config.categorySlug;
+    if (detectedCategory) return detectedCategory;
     // Routing is confirmed by the customer on the review screen.
     const rules = [
       [/נזיל|צנר|ברז|סתימ|ביוב|אינסטל/, "plumbing"],
@@ -151,7 +169,7 @@
       control.name = `review_${key}`;
       control.value = value || "";
       control.required = ["name", "phone", "project"].includes(key);
-      control.maxLength = key === "project" ? 9000 : key === "phone" ? 30 : key === "email" ? 254 : 100;
+      control.maxLength = key === "project" ? 9000 : key === "phone" ? 30 : key === "email" ? 254 : pergolaQuestions.some(([field]) => field === key) ? 1000 : 100;
       wrapper.appendChild(control);
       reviewFields.appendChild(wrapper);
     };
@@ -160,6 +178,8 @@
     field("email", "אימייל (לא חובה)", data.email, "email");
     field("location", "עיר / אזור", data.location);
     field("project", "תיאור העבודה", [data.project, data.details].filter(Boolean).join("\n\n"), "textarea");
+    if (pergolaFlow) pergolaQuestions.forEach(([key, , , label]) => field(key, label, data[key], "textarea"));
+    progress.textContent = "03 / בודקים ושולחים";
     if (!config.categorySlug) {
       const label = document.createElement("label");
       label.textContent = "תחום העבודה — ודאו שהבקשה מגיעה לבעל המקצוע הנכון";
@@ -181,14 +201,20 @@
       const labels = { width: "רוחב", length: "אורך", height: "גובה" };
       note.textContent = "מידות משוערות: " + measured.map((key) => `${labels[key]} ${data[key]} מ׳`).join(" · ");
       reviewFields.appendChild(note);
+    } else {
+      const note = document.createElement("p");
+      note.className = "measurement-note";
+      note.textContent = "נדרשת מדידה: לא נאספו מידות. תמונות רגילות משמשות להתרשמות, ואינן מדידה במטרים.";
+      reviewFields.appendChild(note);
     }
     addMessage("כל הפרטים מוכנים. אפשר לבדוק ולתקן אותם לפני השליחה.", "bot");
   };
   const advance = () => {
     step += 1;
+    while (step < questions.length && !["photos", "phone", "email"].includes(questions[step][0]) && data[questions[step][0]]) step += 1;
     if (step < questions.length) ask(); else finish();
   };
-  const answer = () => {
+  const answer = async () => {
     if (busy || submitted || step >= questions.length) return;
     const value = input.value.trim();
     if (!value) return;
@@ -203,7 +229,51 @@
       return;
     }
     showError("");
-    data[key] = value === "דלג" && ["email", "details"].includes(key) ? "" : value;
+    if (!["phone", "email"].includes(key)) {
+      busy = true;
+      send.disabled = true;
+      input.disabled = true;
+      send.textContent = "…";
+      form.setAttribute("aria-busy", "true");
+      try {
+        const response = await fetch(config.understandUrl, {
+          method: "POST", credentials: "same-origin", signal: AbortSignal.timeout(30000),
+          headers: { "Content-Type": "application/json", "X-CSRFToken": form.elements.namedItem("csrfmiddlewaretoken").value },
+          body: JSON.stringify({ field: key, question: lastQuestion, answer: value,
+            known: Object.fromEntries(Object.entries(data).filter(([field]) => !["phone", "email", "width", "length", "height"].includes(field))),
+            history: conversation.slice(-12), category: config.categorySlug || detectedCategory }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message || "שירות השיחה לא זמין כרגע.");
+        conversation.push({ question: lastQuestion, answer: value });
+        addMessage(value, "customer");
+        input.value = "";
+        Object.entries(result.updates).forEach(([field, answer]) => { if (answer !== null) data[field] = answer; });
+        if (!result.accepted) {
+          lastQuestion = result.reply;
+          addMessage(result.reply, "bot");
+          return;
+        }
+        if (key === "project" && !config.categorySlug && config.categories.some((category) => category.slug === result.category)) detectedCategory = result.category;
+        if (!pergolaFlow && categorySlug(data.project || "") === "pergolas") {
+          pergolaFlow = true;
+          questions.splice(step + 1, 0, ...pergolaQuestions);
+        }
+        addMessage(result.reply, "bot");
+        advance();
+      } catch (error) {
+        showError(error.name === "TimeoutError" ? "התשובה מתעכבת. ההודעה נשמרה בשדה; נסו שוב." : error.message);
+      } finally {
+        busy = false;
+        send.disabled = false;
+        input.disabled = false;
+        send.textContent = "↑";
+        form.removeAttribute("aria-busy");
+        if (!compose.hidden) input.focus({ preventScroll: true });
+      }
+      return;
+    }
+    data[key] = value === "דלג" && key === "email" ? "" : value;
     addMessage(value, "customer");
     input.value = "";
     advance();
@@ -227,6 +297,7 @@
       csrfmiddlewaretoken: form.elements.namedItem("csrfmiddlewaretoken").value,
     };
     Object.entries(fields).forEach(([key, val]) => payload.append(key, val));
+    if (pergolaFlow) pergolaQuestions.forEach(([key]) => payload.append(`pergola_${key}`, value(key)));
     projectFiles.forEach((file) => {
       payload.append("measurement_photos", file, file.name);
       payload.append("photo_captions", captions.get(file) || "צילום פרויקט");
@@ -268,6 +339,11 @@
     [...photos.files].forEach((file) => addMeasurementPhoto(file));
     photos.value = "";
   });
+  inspiration.addEventListener("change", () => {
+    showError("");
+    [...inspiration.files].forEach((file) => addMeasurementPhoto(file, "תמונת השראה — אינה צילום השטח"));
+    inspiration.value = "";
+  });
   const completePhotos = () => {
     if (questions[step]?.[0] !== "photos") return;
     showError("");
@@ -284,6 +360,7 @@
     data.location = form.elements.namedItem("review_location").value;
     data.project = form.elements.namedItem("review_project").value;
     data.details = "";
+    if (pergolaFlow) pergolaQuestions.forEach(([key]) => { data[key] = form.elements.namedItem(`review_${key}`).value; });
     review.hidden = true;
     step = questions.findIndex(([key]) => key === "photos");
     ask();

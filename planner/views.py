@@ -194,6 +194,10 @@ def offer_measurements(request):
 
 def category_request(request, slug):
     category = get_object_or_404(ServiceCategory, slug=slug, is_active=True)
+    if slug == "pergolas" and request.method == "GET":
+        context = chat_context()
+        context["assistant_config"]["categorySlug"] = slug
+        return render(request, "planner/home.html", context)
     tips = {
         "kitchens": "ציינו מידות קיר, סגנון מועדף ומוצרי חשמל קיימים.",
         "plumbing": "ציינו היכן הבעיה, מתי התחילה והאם מדובר במקרה דחוף.",

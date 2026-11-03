@@ -1,4 +1,5 @@
 import base64
+import json
 import tempfile
 import uuid
 from pathlib import Path
@@ -65,6 +66,39 @@ class IntakeFlowTests(TestCase):
         self.client.force_login(self.other_owner)
         self.assertNotContains(self.client.get(reverse("business_dashboard")), "דנה בדיקה")
         self.assertEqual(self.client.get(reverse("general_offer", args=[request.pk])).status_code, 404)
+
+    def test_pergola_chat_and_business_brief(self):
+        category = ServiceCategory.objects.get_or_create(slug="pergolas", defaults={"name": "פרגולות"})[0]
+        self.business.categories.add(category)
+        page = self.client.get(reverse("category_request", args=["pergolas"]))
+        self.assertContains(page, 'id="assistant-form"')
+        self.assertEqual(page.context["assistant_config"]["categorySlug"], "pergolas")
+        response = self.submit(data=self.payload(
+            category="pergolas", description="פרגולה חדשה", pergola_purpose="פינת ישיבה",
+            pergola_floor="קומה 3", pergola_crane="לא יודע", pergola_roofing="סנטף",
+            pergola_electricity="תאורה וחיווט נסתר", measurement_photos=[photo("inspiration.png")],
+            photo_captions=["תמונת השראה — אינה צילום השטח"],
+        ))
+        self.assertEqual(response.status_code, 200)
+        item = GeneralRequest.objects.get(pk=response.json()["requestId"])
+        self.assertEqual(json.loads(item.configuration)["קומה"], "קומה 3")
+        self.assertIsNone(item.estimated_width)
+        self.client.force_login(self.owner)
+        detail = self.client.get(reverse("general_offer", args=[item.pk]))
+        for text in ("פינת ישיבה", "קומה 3", "סנטף", "תאורה וחיווט נסתר", "תמונת השראה"):
+            self.assertContains(detail, text)
+
+    def test_personalized_pergola_brief_reaches_owner(self):
+        category = ServiceCategory.objects.get_or_create(slug="pergolas", defaults={"name": "פרגולות"})[0]
+        self.link.category = category
+        self.link.save()
+        response = self.submit(direct=True, data=self.payload(pergola_floor="קומת קרקע", pergola_roofing="הצללה בלבד"))
+        self.assertEqual(response.status_code, 200)
+        item = ServiceRequest.objects.get(pk=response.json()["requestId"])
+        self.assertEqual(item.link.business, self.business)
+        self.assertEqual(json.loads(item.configuration)["קירוי והצללה"], "הצללה בלבד")
+        self.client.force_login(self.owner)
+        self.assertContains(self.client.get(reverse("business_request", args=[item.pk])), "קומת קרקע")
 
     def test_personalized_link_creation_and_full_direct_round_trip(self):
         self.client.force_login(self.owner)

@@ -35,6 +35,7 @@ def chat_context(link=None):
         "menu_pages": ContentPage.objects.filter(is_published=True, show_in_menu=True),
         "client_link": link,
         "assistant_config": {
+            "understandUrl": reverse("understand_answer"),
             "submitUrl": reverse("client_request", args=[link.token]) if link else reverse("assistant_submit"),
             "submissionId": str(uuid.uuid4()),
             "customerName": link.customer_name if link else "",
@@ -90,11 +91,20 @@ def save_intake(request, form, *, category=None, link=None):
     measured = any(data.get(f"estimated_{dimension}") is not None for dimension in ("width", "length", "height"))
     data["measurement_confidence"] = "הערכה ראשונית — טרם אומתה" if measured else "לא נמסרו מידות"
     data["measurement_method"] = data.get("measurement_method") or "ללא מדידה"
-    data["configuration"] = json.dumps({
+    configuration = {
         "סוג עבודה": request.POST.get("service_type", "")[:1000],
         "סגנון/פתרון": request.POST.get("style", "")[:1000],
         "תוספות": request.POST.getlist("extras")[:20],
-    }, ensure_ascii=False)
+    }
+    selected_category = link.category if link else category
+    if selected_category.slug == "pergolas":
+        for key, label in {
+            "purpose": "שימוש בפרגולה", "placement": "מיקום ההתקנה",
+            "floor": "קומה", "crane": "גישה למנוף", "design": "מראה וחומר מועדפים",
+            "roofing": "קירוי והצללה", "electricity": "חשמל וחיווט",
+        }.items():
+            configuration[label] = request.POST.get(f"pergola_{key}", "")[:1000]
+    data["configuration"] = json.dumps(configuration, ensure_ascii=False)
     saved_files = []
     try:
         with transaction.atomic():

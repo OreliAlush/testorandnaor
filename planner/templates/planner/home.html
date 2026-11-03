@@ -9,7 +9,8 @@
       href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800;900&family=Rubik:wght@500;700;900&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="{% static 'planner/home.css' %}?v=20260918" />
+    <link rel="stylesheet" href="{% static 'planner/home.css' %}?v=20261103" />
+    <link rel="stylesheet" href="{% static 'planner/studio.css' %}?v=20261103-1" />
   </head>
   <body class="home">
     <section class="hero">
@@ -33,11 +34,18 @@
           <h1>היי {{ client_link.customer_name|default:"וברוכים הבאים" }},<br /><em>בואו נכין את הפרויקט.</em></h1>
           <p>{{ client_link.label }} — התמונות והפרטים יועברו ישירות אל {{ client_link.business.name }}.</p>
           {% else %}
-          <span class="kicker">{{ site.home_kicker }}</span>
-          <h1>ספרו לנו מה צריך.<br /><em>אנחנו נסדר את השאר.</em></h1>
-          <p>שיחה קצרה במקום טפסים. העוזר אוסף את פרטי הפרויקט, התמונות והמידות — ומעביר אותם לבעלי העסק המתאימים.</p>
+          <span class="kicker">פרגולות · שיפוצים · הבית שלכם</span>
+          <h1>מרעיון קטן.<br /><em>למקום שטוב לחיות בו.</em></h1>
+          <p>מתכננים פרגולה או שינוי בבית? בואו נבין יחד מה צריך, נכיר את השטח ונכין בקשה לבעל המקצוע.</p>
           <p class="assistant-note">ללא התחייבות · בעל העסק מאשר מידות לפני הצעת המחיר</p>
           {% endif %}
+          <div class="studio-materials" aria-label="תכנון, חומרים וביצוע"><span>01 / מתכננים</span><span>02 / מצלמים</span><span>03 / מקבלים הצעה</span></div>
+          <svg class="studio-sketch" viewBox="0 0 420 180" aria-hidden="true" fill="none">
+            <path d="M40 141 224 174 385 98 205 66Z" fill="#e5ded2"/>
+            <g stroke="#a8774f" stroke-width="7" stroke-linejoin="round"><path d="M85 137V55L248 81V164M85 55 217 17 362 43V110M248 81 362 43M217 17V94"/><path d="m111 47 161 25m-132-34 160 25m-129-34 158 25m-128-34 158 25"/></g>
+            <path d="m52 155 180 31m-193-23 7-17m180 48 7-17M382 120l-123 57" stroke="#6f7770" stroke-width="1" stroke-dasharray="4 5"/>
+            <g stroke="#3e4841" stroke-width="2"><path d="m140 112 58 10v22m-58-32v23m-10-31 78 13-10 7-58-10Z"/><path d="m292 114 24 4v20m-24-24v16"/></g>
+          </svg>
         </div>
         <form id="assistant-form" class="assistant-chat" method="post" enctype="multipart/form-data">
           {% csrf_token %}
@@ -53,17 +61,22 @@
           <input type="hidden" name="name" />
           <input type="hidden" name="phone" />
           <input type="hidden" name="email" />
-          <div class="assistant-head"><span class="assistant-avatar">OP</span><span><b>OrPro Assist</b><small><i></i> מחובר עכשיו</small></span></div>
+          <div class="assistant-head"><span class="assistant-avatar">OP</span><span><b>הפרויקט שלכם מתחיל כאן</b><small>OrPro Assist · עוזר איסוף פרטי הפרויקט</small></span><span class="assistant-private">בקצב שלכם</span></div>
+          <div id="assistant-progress" class="assistant-progress">01 / מכירים את הפרויקט</div>
+          <p class="assistant-local-note">כתבו במילים שלכם. אם פרט לא יהיה ברור, נשאל שוב. בסוף תוכלו לבדוק ולתקן הכול.</p>
           <div id="assistant-messages" class="assistant-messages" aria-live="polite"></div>
           <p id="assistant-error" class="assistant-error" role="alert" hidden></p>
           <div class="assistant-upload" hidden>
             <label class="project-photo-label">📷 קודם מצלמים את הפרויקט<input id="assistant-photos" name="measurement_photos" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" multiple /></label>
             <small>צלמו 3–5 תמונות: מבט כללי, אזור העבודה, בעיה/קיר/תשתית מקרוב.</small>
+            <label class="project-photo-label inspiration-label">תמונת השראה או פרגולה שאהבתם<input id="assistant-inspiration" type="file" accept="image/jpeg,image/png,image/webp" multiple /></label>
+            <small>תמונות הדוגמה יסומנו כהשראה, בנפרד מצילומי השטח.</small>
             <button id="assistant-scan-start" class="assistant-scan-start" type="button">✨ סריקה מודרכת עם המצלמה</button>
             <p id="assistant-photo-count" class="assistant-photo-count">עדיין לא נוספו תמונות פרויקט.</p>
             <div id="assistant-photo-preview" class="assistant-photo-preview"></div>
             <button id="assistant-photos-done" class="assistant-photos-done" type="button">סיימתי להעלות צילומי פרויקט ←</button>
             <p class="assistant-divider">רוצים גם מידות משוערות?</p>
+            <small>צילום השטח אינו מפיק מידות אוטומטית. אפשר להמשיך בלי מדידה ולתאם אותה עם בעל העסק.</small>
             <button id="assistant-ar-start" class="assistant-ar-start" type="button">📐 מדידה דרך מצלמת AR</button>
             <button id="assistant-a4-start" class="assistant-ar-start" type="button">📄 מדידה מצילום עם דף A4</button>
             <button id="assistant-skip-photo" type="button">אין לי תמונות כרגע</button>
@@ -117,7 +130,7 @@
         <div class="cards">
           {% for category in categories %}<a
             class="service-card"
-            href="{% if category.slug == 'pergolas' %}{% url 'configurator' %}{% else %}{% url 'category_request' category.slug %}{% endif %}"
+            href="{% url 'category_request' category.slug %}"
             ><span class="icon">{{ category.icon }}</span
             ><strong>{{ category.name }}</strong
             ><small>{{ category.description }}</small></a
@@ -148,6 +161,6 @@
     </main>{% endif %}
     <footer class="footer">{{ site.footer_text }}</footer>
     {{ assistant_config|json_script:"assistant-config" }}
-    <script src="{% static 'planner/home_assistant.js' %}?v=20260918"></script>
+    <script src="{% static 'planner/home_assistant.js' %}?v=20261103-local1"></script>
   </body>
 </html>
