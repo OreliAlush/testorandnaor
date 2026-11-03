@@ -44,11 +44,10 @@ database_url = os.environ.get("DATABASE_URL", "")
 # a persistent PostgreSQL database is intentionally configured again.
 if "dpg-daa4660n74is739pqjo0-a" in database_url:
     database_url = ""
-DATABASES = {"default": dj_database_url.config(
-    url=database_url or None,
-    default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
-    conn_max_age=600,
-)}
+DATABASES = {"default": dj_database_url.parse(database_url, conn_max_age=600) if database_url else {
+    "ENGINE": "django.db.backends.sqlite3",
+    "NAME": BASE_DIR / "db.sqlite3",
+}}
 LANGUAGE_CODE = "he"
 TIME_ZONE = "Asia/Jerusalem"
 USE_I18N = True
