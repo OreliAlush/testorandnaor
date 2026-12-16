@@ -36,17 +36,6 @@ def ai_interpret(payload):
         from openai import OpenAI
         client = OpenAI(api_key=settings.OPENAI_API_KEY, timeout=25.0)
         field = payload["field"]
-        schema = {
-            "type": "object",
-            "properties": {
-                "accepted": {"type": "boolean"},
-                "reply": {"type": "string"},
-                "updates": {"type": "object", "additionalProperties": {"type": "string"}},
-                "category": {"type": ["string", "null"]},
-            },
-            "required": ["accepted", "reply", "updates", "category"],
-            "additionalProperties": False,
-        }
         instructions = (
             "אתה OrPro Assist, עוזר ידידותי של אתר OrProServices לבקשות שיפוצים, פרגולות, מטבחים, "
             "אינסטלציה וחשמל. נהל שיחה טבעית בעברית, לא שאלון אמריקאי. הבן תשובות חופשיות, ברכות, "
@@ -62,7 +51,9 @@ def ai_interpret(payload):
             model=getattr(settings, "OPENAI_MODEL", "gpt-4o-mini"),
             instructions=instructions,
             input=json.dumps({"answer": payload["answer"], "known": payload.get("known", {}), "history": payload.get("history", [])}, ensure_ascii=False),
-            text={"format": {"type": "json_schema", "name": "intake_answer", "schema": schema, "strict": True}},
+            # json_object is intentionally used here instead of strict JSON Schema:
+            # it is supported consistently across the deployed model versions.
+            text={"format": {"type": "json_object"}},
             max_output_tokens=450,
         )
         result = json.loads(response.output_text)
