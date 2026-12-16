@@ -340,11 +340,28 @@
     [...photos.files].forEach((file) => addMeasurementPhoto(file));
     photos.value = "";
   });
+  const analyzePhotos = () => {
+    const payload = new FormData();
+    projectFiles.filter((file) => !captions.get(file)?.includes("השראה")).forEach((file) => payload.append("measurement_photos", file, file.name));
+    if (![...payload.keys()].length) return Promise.resolve();
+    addMessage("אני מנתח את תמונות השטח כדי לבדוק אם אפשר להעריך מידות…", "bot");
+    return fetch(config.aiMeasurementsUrl, { method: "POST", body: payload, credentials: "same-origin", headers: { "X-CSRFToken": form.elements.namedItem("csrfmiddlewaretoken").value } })
+      .then((response) => response.json())
+      .then((result) => {
+        if (result.available) {
+          const labels = { estimated_width_m: ["רוחב", "width"], estimated_length_m: ["אורך", "length"], estimated_height_m: ["גובה", "height"] };
+          Object.entries(labels).forEach(([key, [, field]]) => { if (result[key] !== null && Number(result[key]) > 0) data[field] = Number(result[key]).toFixed(2); });
+          const values = Object.entries(labels).filter(([key]) => result[key] !== null).map(([key, [label]]) => `${label} ${Number(result[key]).toFixed(2)} מ׳`);
+          addMessage(values.length ? `לפי התמונות, המידות המשוערות הן: ${values.join(" · ")}. רמת ביטחון: ${result.confidence || "נמוכה"}. בעל העסק יאמת את המידות.` : "לא נמצאה בתמונות נקודת ייחוס אמינה, לכן לא אנחש מידות.", "bot");
+        } else addMessage(result.message || "לא הצלחתי לנתח את התמונות כרגע. הן עדיין יצורפו לבקשה.", "bot");
+      })
+      .catch(() => addMessage("לא הצלחתי לנתח את התמונות כרגע. הן עדיין יצורפו לבקשה.", "bot"));
+  };
   quickPhotos?.addEventListener("change", () => {
     showError("");
     [...quickPhotos.files].forEach((file) => addMeasurementPhoto(file));
     quickPhotos.value = "";
-    if (projectFiles.length) addMessage(`צירפתי תמונה לבקשה (${projectFiles.length} תמונות בסך הכול)`, "customer");
+    if (projectFiles.length) { addMessage(`צירפתי תמונה לבקשה (${projectFiles.length} תמונות בסך הכול)`, "customer"); analyzePhotos(); }
   });
   inspiration.addEventListener("change", () => {
     showError("");
@@ -356,23 +373,11 @@
     showError("");
     addMessage(projectFiles.length ? `צירפתי ${projectFiles.length} תמונות של הפרויקט` : "אין לי תמונות כרגע", "customer");
     if (!projectFiles.length) { advance(); return; }
-    const payload = new FormData();
-    projectFiles.filter((file) => !captions.get(file)?.includes("השראה")).forEach((file) => payload.append("measurement_photos", file, file.name));
-    if (![...payload.keys()].length) { advance(); return; }
+    if (!projectFiles.some((file) => !captions.get(file)?.includes("השראה"))) { advance(); return; }
     const button = photosDone;
     button.disabled = true;
     button.textContent = "מנתח את התמונות…";
-    fetch(config.aiMeasurementsUrl, { method: "POST", body: payload, credentials: "same-origin", headers: { "X-CSRFToken": form.elements.namedItem("csrfmiddlewaretoken").value } })
-      .then((response) => response.json())
-      .then((result) => {
-        if (result.available) {
-          const labels = { estimated_width_m: ["רוחב", "width"], estimated_length_m: ["אורך", "length"], estimated_height_m: ["גובה", "height"] };
-          Object.entries(labels).forEach(([key, [label, field]]) => { if (result[key] !== null && Number(result[key]) > 0) data[field] = Number(result[key]).toFixed(2); });
-          const values = Object.entries(labels).filter(([key]) => result[key] !== null).map(([key, [label]]) => `${label} ${Number(result[key]).toFixed(2)} מ׳`);
-          addMessage(values.length ? `מצאתי לפי התמונות הערכה ראשונית: ${values.join(" · ")}. רמת ביטחון: ${result.confidence || "נמוכה"}. בעל העסק יאמת את המידות.` : "לא נמצאה בתמונות נקודת ייחוס אמינה, לכן לא אנחש מידות.", "bot");
-        } else if (result.message) addMessage(result.message, "bot");
-      })
-      .catch(() => addMessage("לא הצלחתי לנתח את התמונות כרגע. הן עדיין יצורפו לבקשה.", "bot"))
+    analyzePhotos()
       .finally(() => { button.disabled = false; button.textContent = "סיימתי להעלות צילומי פרויקט ←"; advance(); });
   };
   photosDone.addEventListener("click", completePhotos);
