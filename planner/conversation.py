@@ -1,8 +1,12 @@
-"""Local Hebrew intake rules; no external AI services or credentials."""
+"""Hebrew intake conversation with an optional OpenAI understanding layer."""
 import json
+import logging
 import re
+from django.conf import settings
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
+
+logger = logging.getLogger(__name__)
 
 FIELDS = ("project", "purpose", "placement", "floor", "crane", "design", "roofing", "electricity", "location", "details", "name")
 CLARIFY = {
@@ -22,6 +26,53 @@ LABELS = {"purpose": "השימוש", "placement": "מיקום ההתקנה", "fl
 CATEGORIES = [("pergolas", r"פרגול|הצלל|דק\b"), ("kitchens", r"מטבח|ארונ|נגרות"),
               ("plumbing", r"אינסטלציה|נזיל|צנרת|ברז|סתימ|ביוב"),
               ("renovations", r"שיפו|לשפץ|ריצוף|גבס|צביע|קירות"), ("electricity", r"חשמל|שקע|תאור")]
+
+
+def ai_interpret(payload):
+    """Ask the model to understand one answer, returning the same contract as interpret()."""
+    if not getattr(settings, "OPENAI_API_KEY", ""):
+        return None
+    try:
+        from openai import OpenAI
+        client = OpenAI(api_key=settings.OPENAI_API_KEY, timeout=25.0)
+        field = payload["field"]
+        schema = {
+            "type": "object",
+            "properties": {
+                "accepted": {"type": "boolean"},
+                "reply": {"type": "string"},
+                "updates": {"type": "object", "additionalProperties": {"type": "string"}},
+                "category": {"type": ["string", "null"]},
+            },
+            "required": ["accepted", "reply", "updates", "category"],
+            "additionalProperties": False,
+        }
+        instructions = (
+            "אתה OrPro Assist, עוזר ידידותי של אתר OrProServices לבקשות שיפוצים, פרגולות, מטבחים, "
+            "אינסטלציה וחשמל. נהל שיחה טבעית בעברית, לא שאלון אמריקאי. הבן תשובות חופשיות, ברכות, "
+            "תיקונים ותשובות חלקיות. אל תמציא פרטים. אם התשובה לא ברורה, הסבר בקצרה ושאל רק את השאלה "
+            "החסרה. המטרה היא להכין ליד מסודר לבעל העסק: תיאור, מיקום, שימוש, חומר/סגנון, קירוי, "
+            "חשמל, גישה, תמונות ומידות. מידות מתמונות הן תמיד הערכה בלבד; אין לתת מחיר מטעם האתר. "
+            f"השדה הנוכחי הוא {field}; השאלה שנשאלה: {payload.get('question', '')}. "
+            "accepted=true רק אם התשובה מספקת מידע שימושי לשדה או מתקנת מידע קיים. "
+            "updates חייב להכיל רק שדות שניתן להסיק בביטחון. category יהיה אחד מ־pergolas,kitchens,"
+            "plumbing,renovations,electricity או null."
+        )
+        response = client.responses.create(
+            model=getattr(settings, "OPENAI_MODEL", "gpt-4o-mini"),
+            instructions=instructions,
+            input=json.dumps({"answer": payload["answer"], "known": payload.get("known", {}), "history": payload.get("history", [])}, ensure_ascii=False),
+            text={"format": {"type": "json_schema", "name": "intake_answer", "schema": schema, "strict": True}},
+            max_output_tokens=450,
+        )
+        result = json.loads(response.output_text)
+        result["updates"] = {key: str(value)[:4000] for key, value in result.get("updates", {}).items() if key in FIELDS}
+        if result.get("category") not in {slug for slug, _ in CATEGORIES}:
+            result["category"] = None
+        return result
+    except Exception:
+        logger.exception("AI conversation interpretation failed; using local rules")
+        return None
 
 
 def positive_matches(pattern, text):
@@ -159,6 +210,6 @@ def understand_answer(request):
         if not isinstance(known, dict):
             raise ValueError()
         payload["known"] = {key: value[:4000] for key, value in known.items() if key in FIELDS and isinstance(value, str)}
-        return JsonResponse(interpret(payload))
+        return JsonResponse(ai_interpret(payload) or interpret(payload))
     except (ValueError, TypeError):
         return JsonResponse({"message": "הודעה לא תקינה. נסו שוב."}, status=400)
