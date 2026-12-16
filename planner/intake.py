@@ -2,6 +2,7 @@
 import json
 import logging
 import uuid
+import base64
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
@@ -17,6 +18,56 @@ from .forms import IntakeForm
 from .models import Business, ClientRequestLink, ContentPage, DirectOffer, GeneralOffer, GeneralRequest, MeasurementImage, ServiceCategory, ServiceRequest, SiteSettings
 
 logger = logging.getLogger(__name__)
+
+
+def _openai_client():
+    if not getattr(settings, "OPENAI_API_KEY", ""):
+        return None
+    try:
+        from openai import OpenAI
+        return OpenAI(api_key=settings.OPENAI_API_KEY, timeout=35.0)
+    except Exception:
+        logger.exception("OpenAI client could not be initialized")
+        return None
+
+
+def estimate_measurements_with_ai(images):
+    """Return cautious, non-certified estimates from project photos."""
+    client = _openai_client()
+    if not client:
+        return {"available": False, "message": "ניתוח התמונות יופעל לאחר הגדרת מפתח OpenAI בשרת."}
+    content = [{"type": "input_text", "text": (
+        "אתה מודד ראשוני לעבודות שיפוץ ופרגולות. נתח את התמונות בלבד. "
+        "אם אין בתמונה קנה מידה אמין (דף A4, חפץ בגודל ידוע או מדידת AR), "
+        "אל תמציא מספרים: החזר null. החזר JSON בלבד עם השדות "
+        "estimated_width_m, estimated_length_m, estimated_height_m (number או null), "
+        "confidence (low/medium/high), visible_reference, explanation_he. "
+        "המידות הן הערכה ראשונית בלבד ודורשות אימות של בעל העסק."
+    )}]
+    for image in images[:6]:
+        try:
+            raw = image.read()
+            image.seek(0)
+            mime = getattr(image, "content_type", "image/jpeg")
+            kind = mime.split("/", 1)[-1]
+            if kind not in {"jpeg", "png", "webp"}:
+                continue
+            content.append({"type": "input_image", "image_url": f"data:image/{kind};base64,{base64.b64encode(raw).decode()}"})
+        except (OSError, ValueError):
+            continue
+    if len(content) == 1:
+        return {"available": False, "message": "לא התקבלה תמונה תקינה לניתוח."}
+    try:
+        response = client.responses.create(
+            model=getattr(settings, "OPENAI_MODEL", "gpt-4o-mini"),
+            input=[{"role": "user", "content": content}],
+            text={"format": {"type": "json_object"}},
+            max_output_tokens=500,
+        )
+        return {"available": True, **json.loads(response.output_text)}
+    except Exception:
+        logger.exception("OpenAI measurement analysis failed")
+        return {"available": False, "message": "ניתוח התמונות לא הצליח כרגע. אפשר להמשיך ולשלוח את התמונות לבעל העסק."}
 
 
 def eligible_general_requests(business):
@@ -36,6 +87,7 @@ def chat_context(link=None):
         "client_link": link,
         "assistant_config": {
             "understandUrl": reverse("understand_answer"),
+            "aiMeasurementsUrl": reverse("ai_measurements"),
             "submitUrl": reverse("client_request", args=[link.token]) if link else reverse("assistant_submit"),
             "submissionId": str(uuid.uuid4()),
             "customerName": link.customer_name if link else "",
@@ -157,6 +209,14 @@ def assistant_submit(request):
     if not category:
         return JsonResponse({"ok": False, "errors": {"category": ["נא לבחור תחום פעיל לבקשה."]}}, status=400)
     return receive_intake(request, category=category, as_json=True)
+
+
+@require_POST
+def ai_measurements(request):
+    images = [item for item in request.FILES.getlist("measurement_photos") if item.size <= 10 * 1024 * 1024]
+    if not images:
+        return JsonResponse({"available": False, "message": "לא התקבלו תמונות לניתוח."}, status=400)
+    return JsonResponse(estimate_measurements_with_ai(images))
 
 
 def client_chat(request, token):

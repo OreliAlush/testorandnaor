@@ -348,7 +348,25 @@
     if (questions[step]?.[0] !== "photos") return;
     showError("");
     addMessage(projectFiles.length ? `צירפתי ${projectFiles.length} תמונות של הפרויקט` : "אין לי תמונות כרגע", "customer");
-    advance();
+    if (!projectFiles.length) { advance(); return; }
+    const payload = new FormData();
+    projectFiles.filter((file) => !captions.get(file)?.includes("השראה")).forEach((file) => payload.append("measurement_photos", file, file.name));
+    if (![...payload.keys()].length) { advance(); return; }
+    const button = photosDone;
+    button.disabled = true;
+    button.textContent = "מנתח את התמונות…";
+    fetch(config.aiMeasurementsUrl, { method: "POST", body: payload, credentials: "same-origin", headers: { "X-CSRFToken": form.elements.namedItem("csrfmiddlewaretoken").value } })
+      .then((response) => response.json())
+      .then((result) => {
+        if (result.available) {
+          const labels = { estimated_width_m: ["רוחב", "width"], estimated_length_m: ["אורך", "length"], estimated_height_m: ["גובה", "height"] };
+          Object.entries(labels).forEach(([key, [label, field]]) => { if (result[key] !== null && Number(result[key]) > 0) data[field] = Number(result[key]).toFixed(2); });
+          const values = Object.entries(labels).filter(([key]) => result[key] !== null).map(([key, [label]]) => `${label} ${Number(result[key]).toFixed(2)} מ׳`);
+          addMessage(values.length ? `מצאתי לפי התמונות הערכה ראשונית: ${values.join(" · ")}. רמת ביטחון: ${result.confidence || "נמוכה"}. בעל העסק יאמת את המידות.` : "לא נמצאה בתמונות נקודת ייחוס אמינה, לכן לא אנחש מידות.", "bot");
+        } else if (result.message) addMessage(result.message, "bot");
+      })
+      .catch(() => addMessage("לא הצלחתי לנתח את התמונות כרגע. הן עדיין יצורפו לבקשה.", "bot"))
+      .finally(() => { button.disabled = false; button.textContent = "סיימתי להעלות צילומי פרויקט ←"; advance(); });
   };
   photosDone.addEventListener("click", completePhotos);
   skipPhoto.addEventListener("click", completePhotos);
