@@ -213,6 +213,8 @@ body.home {
   cursor: pointer;
 }
 .assistant-upload { padding: 14px 18px; background: #213124; border-top: 1px solid #405743; }
+.assistant-quick-upload { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border: 1px solid #839883; border-radius: 10px; color: #f5f1e8; cursor: pointer; font-size: 20px; }
+.assistant-quick-upload input { display: none; }
 .assistant-upload label { display: block; color: var(--cream); font-weight: 800; }
 .assistant-upload input { display: block; width: 100%; margin-top: 8px; color: var(--soft); }
 .assistant-upload small { display: block; margin-top: 6px; color: var(--soft); }

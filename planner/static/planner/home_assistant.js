@@ -8,6 +8,7 @@
   const compose = document.querySelector(".assistant-compose");
   const upload = document.querySelector(".assistant-upload");
   const photos = document.querySelector("#assistant-photos");
+  const quickPhotos = document.querySelector("#assistant-quick-photos");
   const photoCount = document.querySelector("#assistant-photo-count");
   const photosDone = document.querySelector("#assistant-photos-done");
   const photoPreview = document.querySelector("#assistant-photo-preview");
@@ -338,6 +339,12 @@
     showError("");
     [...photos.files].forEach((file) => addMeasurementPhoto(file));
     photos.value = "";
+  });
+  quickPhotos?.addEventListener("change", () => {
+    showError("");
+    [...quickPhotos.files].forEach((file) => addMeasurementPhoto(file));
+    quickPhotos.value = "";
+    if (projectFiles.length) addMessage(`צירפתי תמונה לבקשה (${projectFiles.length} תמונות בסך הכול)`, "customer");
   });
   inspiration.addEventListener("change", () => {
     showError("");
