@@ -3,6 +3,7 @@
   if (!form) return;
   const config = JSON.parse(document.querySelector("#assistant-config").textContent);
   const messages = document.querySelector("#assistant-messages");
+  const quickOptions = document.querySelector("#assistant-quick-options");
   const input = document.querySelector("#assistant-input");
   const send = document.querySelector("#assistant-send");
   const compose = document.querySelector(".assistant-compose");
@@ -99,6 +100,16 @@
     input.maxLength = key === "project" || key === "details" ? 4000 : key === "email" ? 254 : pergolaQuestions.some(([field]) => field === key) ? 1000 : 100;
     upload.hidden = key !== "photos";
     compose.hidden = key === "photos";
+    const options = {
+      project: [["פרגולה", "אני רוצה לתכנן פרגולה"], ["שיפוץ", "אני רוצה לתכנן שיפוץ"], ["מטבח", "אני רוצה לשפץ מטבח"], ["אינסטלציה", "יש לי בעיית אינסטלציה"]],
+      purpose: [["פינת ישיבה", "פינת ישיבה ואירוח"], ["חניה", "חניה לרכב"], ["אחסון", "אחסון"], ["עדיין לא בטוח/ה", "עדיין לא בטוח/ה"]],
+      placement: [["חצר", "בחצר"], ["מרפסת", "במרפסת"], ["גג", "על הגג"]],
+      roofing: [["קירוי מלא", "קירוי מלא להגנה מגשם"], ["הצללה", "הצללה בלבד"], ["סנטף", "קירוי סנטף"]],
+      electricity: [["תאורה", "צריך תאורה"], ["שקעים", "צריך שקעים"], ["ללא חשמל", "ללא חשמל"]],
+    }[key] || [];
+    quickOptions.replaceChildren();
+    options.forEach(([label, value]) => { const button = document.createElement("button"); button.type = "button"; button.textContent = label; button.addEventListener("click", () => { input.value = value; answer(); }); quickOptions.appendChild(button); });
+    quickOptions.hidden = !options.length || key === "photos";
     if (key !== "photos" && step > 0) input.focus({ preventScroll: true });
   };
   const categorySlug = (value) => {

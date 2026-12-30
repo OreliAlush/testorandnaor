@@ -65,6 +65,7 @@
           <div id="assistant-progress" class="assistant-progress">01 / מכירים את הפרויקט</div>
           <p class="assistant-local-note">כתבו במילים שלכם. אם פרט לא יהיה ברור, נשאל שוב. בסוף תוכלו לבדוק ולתקן הכול.</p>
           <div id="assistant-messages" class="assistant-messages" aria-live="polite"></div>
+          <div id="assistant-quick-options" class="assistant-quick-options" aria-label="בחירה מהירה"></div>
           <p id="assistant-error" class="assistant-error" role="alert" hidden></p>
           <div class="assistant-upload" hidden>
             <label class="project-photo-label">📷 קודם מצלמים את הפרויקט<input id="assistant-photos" name="measurement_photos" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" multiple /></label>
@@ -87,7 +88,7 @@
             <button id="assistant-confirm" type="button">אישור ושליחת הבקשה</button>
             <button id="assistant-edit" type="button">חזרה לתמונות</button>
           </section>
-          <div class="assistant-compose"><label class="assistant-quick-upload" title="הוספת תמונות">📷<input id="assistant-quick-photos" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" multiple /></label><input id="assistant-input" type="text" autocomplete="off" placeholder="כתבו כאן..." /><button id="assistant-send" type="button" aria-label="שליחה">↑</button></div>
+          <div class="assistant-compose"><label class="assistant-quick-upload" title="הוספת תמונות">📷<input id="assistant-quick-photos" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" multiple /></label><input id="assistant-input" type="text" autocomplete="off" placeholder="כתבו כאן... או בחרו אפשרות למעלה" /><button id="assistant-send" type="button" aria-label="שליחה">↑</button></div>
           <noscript><p>כדי להשתמש בצ׳אט יש להפעיל JavaScript בדפדפן.</p></noscript>
         </form>
       </div>
