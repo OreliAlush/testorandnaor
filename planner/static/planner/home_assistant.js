@@ -1,24 +1,498 @@
 (() => {
-  const form = document.querySelector("#assistant-form");
-  if (!form) return;
-  const config = JSON.parse(document.querySelector("#assistant-config").textContent);
-  const messages = document.querySelector("#assistant-messages");
-  const quickOptions = document.querySelector("#assistant-quick-options");
-  const input = document.querySelector("#assistant-input");
-  const send = document.querySelector("#assistant-send");
-  const compose = document.querySelector(".assistant-compose");
-  const upload = document.querySelector(".assistant-upload");
-  const photos = document.querySelector("#assistant-photos");
-  const quickPhotos = document.querySelector("#assistant-quick-photos");
-  const photoCount = document.querySelector("#assistant-photo-count");
-  const photosDone = document.querySelector("#assistant-photos-done");
-  const photoPreview = document.querySelector("#assistant-photo-preview");
-  const skipPhoto = document.querySelector("#assistant-skip-photo");
-  const review = document.querySelector("#assistant-review");
-  const reviewFields = document.querySelector("#assistant-review-fields");
-  const submitButton = document.querySelector("#assistant-confirm");
-  const editButton = document.querySelector("#assistant-edit");
-  const errorBox = document.querySelector("#assistant-error");
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const form = $("assistant-form");
+  const config = JSON.parse($("assistant-config").textContent);
+  const control = key => form.elements.namedItem(key);
+  const element = (tag, text, className) => {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  };
+  const button = (text, action, className) => {
+    const node = element("button", text, className);
+    node.type = "button";
+    node.addEventListener("click", action);
+    return node;
+  };
+  const showError = text => {
+    $("error").textContent = text;
+    $("error").hidden = !text;
+  };
+  $("menu").onclick = () => $("menu").setAttribute("aria-expanded", $("links").classList.toggle("open"));
+  $("how").onclick = () => {
+    $("links").classList.remove("open");
+    $("menu").setAttribute("aria-expanded", "false");
+    $("guide").showModal();
+  };
+  $("close-guide").onclick = () => $("guide").close();
+  const gallery = [
+    ["pergolas", "פרגולה בגוון עץ טבעי"],
+    ["renovations", "סלון בסגנון ים תיכוני"],
+    ["kitchens", "מטבח אלון ואבן טבעית"],
+  ];
+  const sceneRoot = new URL(".", $("scene").src);
+  let slide = 0;
+  function showScene(index) {
+    slide = (index + gallery.length) % gallery.length;
+    const [file, title] = gallery[slide];
+    $("scene").src = new URL(file + ".jpg", sceneRoot);
+    $("scene").alt = $("scene-title").textContent = title;
+  }
+  $("prev-scene").onclick = () => showScene(slide - 1);
+  $("next-scene").onclick = () => showScene(slide + 1);
+
+  const icons = {
+    pergolas: "M2 8l7-5h13l-7 5H2Zm0 0v13m13-13v13m7-18v13M6 8l7-5m-3 5 7-5M2 11h13l7-5",
+    renovations: "M3 10l9-8 9 8v11h-6v-7H9v7H3zM17 6V3h3v6",
+    kitchens: "M2 4h20v6H2zM2 14h20v7H2zM9 4v6m6-6v6m-5 4v7m6-7v7M5 17h2",
+    plumbing: "M2 9h13q6 0 6 6v1h-5v-1q0-1-2-1H2zm6 0V5m-3 0h6m7 14-1 2a1.5 1.5 0 1 0 3 0l-1-2",
+    electricity: "M14 2 4 14h7l-1 8 10-12h-7z",
+  };
+  const order = Object.keys(icons);
+  const categories = config.categories.sort((a,b) =>
+    (order.indexOf(a.slug) + 1 || 99) - (order.indexOf(b.slug) + 1 || 99));
+  let category = categories.find(item => item.slug === config.categorySlug) || categories[0];
+  let step = config.categorySlug ? 1 : 0;
+  const first = config.businessName ? 1 : 0;
+  const steps = [
+    ["תחום", config.labels.home_title || "מה תרצו לשדרג בבית?", config.labels.home_lead || "בחרו את תחום העבודה כדי לקבל הצעה שמתאימה לפרויקט שלכם."],
+    ["מפרט", "מה מתכננים?", "בחרו את האפשרויות המתאימות. אפשר להשאיר החלטות לבעל המקצוע."],
+    ["תמונות", "מכירים את השטח", "צרפו תמונות של המקום או המשיכו ישירות לפרטי הקשר."],
+    ["פרטים", "איך נוכל לחזור אליכם?", "הפרטים ישמשו את בעל המקצוע כדי ליצור קשר ולתאם את העבודה."],
+    ["סיכום", "הבקשה שלכם מוכנה", "בדקו את הפרטים לפני השליחה. אפשר לערוך כל שלב."],
+  ];
+  const files = [];
+  const axes = {width:"רוחב", length:"אורך", height:"גובה"};
+  const sources = {};
+  const dimension = axis => control("estimated_" + axis);
+  const siteFiles = () => files.filter(f => f.kind === "site");
+  const value = key => control(key)?.value.trim() || "";
+  let measurementNote = "";
+  let history = [];
+  let busy = false;
+  let submitted = false;
+  let visualFile;
+  let groups = [];
+  const data = () => new FormData(form);
+  const separators = ["סוג העבודה", "סגנון / פתרון", "תוספות"];
+  function choices(key, label, options, multi = false) {
+    if (!options.length) return;
+    const group = element("fieldset", "", "choices");
+    group.append(element("legend", label + (multi ? " · אפשר לבחור כמה" : "")));
+    const all = multi ? options : [...options, "להתייעצות"];
+    [...new Set(all)].forEach(option => {
+      const wrap = element("label");
+      const input = element("input");
+      input.type = multi ? "checkbox" : "radio";
+      input.name = key;
+      input.value = option;
+      input.required = !multi;
+      wrap.append(input, option);
+      group.append(wrap);
+    });
+    groups.push([key,label]);
+    $("spec").append(group);
+  }
+  function configure() {
+    groups = [];
+    $("spec").replaceChildren();
+    const isPergola = category.slug === "pergolas";
+    choices("service_type", isPergola ? "סוג הפרגולה" : separators[0], category.work_types);
+    if (isPergola) {
+      choices("pergola_purpose","שימוש עיקרי",["פינת ישיבה", "חניה", "אחסון", "מטבח חוץ"]);
+      choices("pergola_placement","מיקום ההתקנה",["חצר", "מרפסת", "גג", "כניסה לבית"]);
+      choices("pergola_surface","משטח עגינה",["בטון", "דק עץ", "אדמה / גינה", "קיר תומך", "ריצוף"]);
+      choices("pergola_floor","קומה",["קומת קרקע","קומה 1","קומה 2","קומה 3","קומה 4 ומעלה"]);
+      choices("pergola_crane","גישה לרכב מנוף",["יש גישה", "אין גישה", "לא ידוע"]);
+      choices("pergola_roofing","קירוי והצללה",["הצללה בלבד","סנטף","פאנל מבודד","לוחות אלומיניום","רפפות מתכווננות","איטום לגשם"]);
+      choices("pergola_electricity","חשמל וחיווט",["תאורת LED","שקעים","מאוורר","חיווט נסתר","ללא חשמל"],true);
+    }
+    choices("style", isPergola ? "גוון וגימור" : separators[1], category.styles);
+    choices("extras", separators[2], category.extras,true);
+    showScene(({pergolas:0,kitchens:2,renovations:1,plumbing:2,electricity:1})[category.slug] ?? 1);
+  }
+  if (!category) {
+    $("title").textContent = "כרגע אין תחומי שירות זמינים";
+    return;
+  }
+  for (const item of categories) {
+    const label = element("label", "", "service");
+    const icon = element("span", "", "icon");
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const path = document.createElementNS(svg.namespaceURI, "path");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden","true");
+    path.setAttribute("d", Object.hasOwn(icons,item.slug) ? icons[item.slug] : icons.renovations);
+    svg.append(path);
+    icon.append(svg);
+    const text = element("span");
+    text.append(element("strong", item.name), element("small", item.description));
+    const radio = element("input");
+    radio.type = "radio";
+    radio.name = "category";
+    radio.value = item.slug;
+    radio.checked = item === category;
+    radio.disabled = !!config.businessName;
+    radio.onchange = () => {
+      if (!radio.checked || category === item) return;
+      category = item;
+      configure();
+      clearAnalysis();
+      resetReview();
+    };
+    label.append(icon, text, radio);
+    $("categories").append(label);
+  }
+  $("spec").addEventListener("change", event => {
+    if (event.target.name !== "pergola_electricity" || !event.target.checked) return;
+    for (const other of control("pergola_electricity")) {
+      if (other !== event.target && [other.value,event.target.value].includes("ללא חשמל")) other.checked = false;
+    }
+  });
+  function specLines() {
+    const values = data();
+    return [category.name, ...groups.map(([key,label]) => {
+      const answer = values.getAll(key).join(", ");
+      return answer && label + " – " + answer;
+    }), value("details")].filter(Boolean).join("\n");
+  }
+  function sizes() {
+    return Object.entries(axes).filter(([k]) => dimension(k).value)
+      .map(([k,label]) => label + " " + dimension(k).value + " מ׳ (" + sources[k] + ")").join(" · ");
+  }
+  function brief() {
+    return [specLines(), sizes() || "אין מידות מאומתות", $("area").textContent, measurementNote,
+      "צילומי שטח: " + siteFiles().length, value("note")].filter(Boolean).join("\n").slice(0,6800);
+  }
+  function resetVisual() {
+    visualFile = null;
+    $("visual").hidden = $("include-visual").hidden = true;
+    $("visual").removeAttribute("src");
+    $("attach").checked = false;
+    $("visual-status").textContent = "";
+  }
+  function resetReview() {
+    history = [];
+    $("messages").replaceChildren();
+    $("chat-status").textContent = "";
+    control("reviewed").checked = false;
+    resetVisual();
+  }
+  function review() {
+    $("summary").replaceChildren();
+    const row = (index, title, body) => {
+      const box = element("div", "", "review-row");
+      const edit = button("עריכה", () => go(index), "edit");
+      edit.setAttribute("aria-label", "עריכת " + title);
+      box.append(edit, element("h2", title), element("p",body));
+      $("summary").append(box);
+    };
+    row(1,"פרטי העבודה",specLines());
+    row(2,"תמונות ומידות", [(files.length === 1 ? "תמונה אחת" : files.length + " תמונות"),sizes() || "ללא מידות", $("area").textContent, measurementNote].filter(Boolean).join("\n"));
+    row(3,"פרטי קשר",[value("name"),value("phone"),value("email"),value("city"),value("address"),value("preferred_date")].filter(Boolean).join(" · "));
+    $("visual-note").textContent = (siteFiles().length ? "צילום השטח הראשון ופרטי התכנון יישלחו ל־OpenAI." : "ללא צילום, OpenAI ייצור דוגמה כללית לפי המפרט.") + " ההדמיה להמחשה בלבד.";
+    $("hint").textContent = "הבקשה תועבר ל" + (config.businessName || "בעלי המקצוע בתחום " + category.name) + " לאחר אישורכם.";
+  }
+  function go(index, initial = false) {
+    if (busy || submitted) return;
+    showError("");
+    step = index;
+    form.dataset.step = step;
+    $("chat").hidden = true;
+    $("open-chat").setAttribute("aria-expanded","false");
+    $("open-chat").textContent = "יש משהו להוסיף? פתיחת צ׳אט עם AI";
+    $("progress").replaceChildren();
+    steps.forEach(([name], i) => {
+      if (i < first) return;
+      const li = element("li", "", i < step ? "done" : "");
+      const item = button("", () => go(i));
+      item.append(element("b",i < step ? "✓" : String(i+1-first)), name);
+      if (i === step) item.setAttribute("aria-current","step");
+      item.disabled = i >= step;
+      li.append(item);
+      $("progress").append(li);
+    });
+    $("counter").textContent = "שלב " + (step+1-first) + " מתוך " + (steps.length-first);
+    $("selected").textContent = step ? category.name : "";
+    $("title").textContent = steps[step][1];
+    $("hint").textContent = (step === 1 && category.tip) || steps[step][2];
+    if (step === 1 && category.slug === "pergolas") {
+      $("title").textContent = config.labels.pergola_title || steps[1][1];
+      $("hint").textContent = category.tip || config.labels.pergola_lead || steps[1][2];
+    }
+    for (const page of form.querySelectorAll("[data-page]")) page.hidden = Number(page.dataset.page) !== step;
+    if (step === 4) review();
+    $("actions").hidden = false;
+    $("back").hidden = step === first;
+    $("next").textContent = [config.labels.home_cta || "המשך למפרט  ←","המשך לתמונות ולמידות  ←","המשך לפרטי קשר  ←","המשך לסיכום  ←","אישור ושליחת הבקשה  ←"][step];
+    $("trust").hidden = step === 4;
+    if (!initial) {
+      $("title").focus({preventScroll:true});
+      window.scrollTo(0,0);
+    }
+  }
+  $("back").onclick = () => go(step-1);
+  function validateStep() {
+    const page = form.querySelector('[data-page="' + step + '"]');
+    for (const field of page.querySelectorAll("input,textarea")) {
+      field.setCustomValidity("");
+      if (field.required && !field.value.trim()) field.setCustomValidity("יש למלא את השדה.");
+      if (field.name === "phone" && (!/^[+\d\s()\-]+$/.test(field.value) || !/^\d{8,15}$/.test(field.value.replace(/\D/g, "")))) field.setCustomValidity("נא להזין מספר טלפון תקין.");
+      if (!field.checkValidity()) {
+        if (field.type === "radio") {
+          const group = field.closest("fieldset");
+          showError("בחרו אפשרות עבור " + group.querySelector("legend").textContent);
+          group.scrollIntoView({block:"center"});
+          field.focus({preventScroll:true});
+        } else field.reportValidity();
+        return false;
+      }
+    }
+    return true;
+  }
+  function updateArea() {
+    const area = dimension("width").valueAsNumber * dimension("length").valueAsNumber;
+    $("area").textContent = area > 0 && area < 1000000 ? "שטח מלבני משוער " + area.toFixed(2) + " מ״ר" : "";
+  }
+  function setSize(axis, meters, source) {
+    if (sources[axis] === "AI") measurementNote = $("analysis").textContent = "המידות עודכנו לאחר הניתוח. נדרש אימות בשטח.";
+    dimension(axis).value = meters;
+    sources[axis] = source;
+    updateArea();
+    resetReview();
+  }
+  function clearAnalysis() {
+    for (const axis in sources) {
+      if (sources[axis] === "AI") {
+        dimension(axis).value = "";
+        delete sources[axis];
+      }
+    }
+    measurementNote = $("analysis").textContent = "";
+    updateArea();
+  }
+  form.addEventListener("input", event => {
+    const field = event.target;
+    field.setCustomValidity?.("");
+    showError("");
+    if (field.name === "attach") control("reviewed").checked = false;
+    if (field.name === "note") {
+      resetVisual();
+      control("reviewed").checked = false;
+    }
+    if (step === 3) control("reviewed").checked = false;
+    if (step !== 1 && step !== 2) return;
+    if (field.name.startsWith("estimated_")) {
+      const axis = field.name.slice(10);
+      if (sources[axis] === "AI") measurementNote = $("analysis").textContent = "המידות עודכנו ידנית לאחר הניתוח. נדרש אימות בשטח.";
+      if (field.value) sources[axis] = "ידני";
+      else delete sources[axis];
+      updateArea();
+    }
+    if (field.name === "reference" || step === 1) clearAnalysis();
+    resetReview();
+  });
+  function refreshFiles() {
+    $("gallery").replaceChildren();
+    for (const item of files) {
+      const card = element("figure");
+      const image = element("img");
+      image.src = item.url;
+      image.alt = item.caption;
+      card.append(image, element("figcaption",item.caption), button("הסרה", () => {
+        files.splice(files.indexOf(item),1);
+        URL.revokeObjectURL(item.url);
+        if (item.kind !== "inspiration") clearAnalysis();
+        resetReview();
+        refreshFiles();
+        showError("");
+      }));
+      $("gallery").append(card);
+    }
+    $("analyze").disabled = !siteFiles().length;
+    $("analyze").textContent = siteFiles().length > 6 ? "✧ הערכת מידות משש התמונות הראשונות" : "✧ הערכת מידות מהתמונות";
+  }
+  function addMeasurementPhoto(file, caption="צילום שטח", kind="site") {
+    if (files.length >= 12 || !["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 10*1024*1024) {
+      showError("ניתן לצרף עד 12 תמונות JPG, PNG או WebP בגודל עד 10MB לתמונה.");
+      return false;
+    }
+    if (files.some(f => f.file.name === file.name && f.file.size === file.size && f.file.lastModified === file.lastModified)) return true;
+    if (caption.includes("A4")) kind = "calibration";
+    files.push({file, caption, kind, url:URL.createObjectURL(file)});
+    if (kind === "site") clearAnalysis();
+    resetReview();
+    refreshFiles();
+    return true;
+  }
+  for (const id of ["photos","inspiration"]) {
+    $(id).onchange = () => {
+      showError("");
+      for (const file of $(id).files) {
+        if (id === "photos") addMeasurementPhoto(file);
+        else addMeasurementPhoto(file,"תמונת השראה","inspiration");
+      }
+      $(id).value = "";
+    };
+  }
+  async function post(url, payload, timeout=32000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
+    try {
+      const response = await fetch(url, {method:"POST", credentials:"same-origin", body:payload, signal:controller.signal,
+        headers:{"X-CSRFToken":value("csrfmiddlewaretoken"),"X-Requested-With":"XMLHttpRequest"}});
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result || result.available === false) {
+        const details = result?.errors && Object.values(result.errors).flat().join(" ");
+        throw new Error(details || result?.message || "הפעולה לא הושלמה. אפשר לנסות שוב.");
+      }
+      return result;
+    } catch (err) {
+      if (err.name === "AbortError" || err instanceof TypeError) throw new Error("החיבור התעכב או נקטע. הפרטים נשמרו במסך ואפשר לנסות שוב.");
+      throw err;
+    } finally { clearTimeout(timer); }
+  }
+  async function task(status, message, action) {
+    if (busy || submitted) return;
+    busy = true;
+    showError("");
+    status.hidden = false;
+    status.textContent = message;
+    const locked = [...form.querySelectorAll("button:enabled, input:enabled, textarea:enabled")];
+    // Read form values before disabling controls, which FormData would otherwise omit.
+    try {
+      const operation = action();
+      locked.forEach(node => node.disabled = true);
+      status.textContent = await operation || "";
+    } catch (err) {
+      status.textContent = err.message;
+    } finally {
+      busy = false;
+      locked.forEach(node => node.disabled = false);
+    }
+  }
+  $("analyze").onclick = () => {
+    if (!validateStep()) return;
+    task($("analysis"),"בודקים את הצילומים ואת קנה המידה…",async () => {
+      const payload = new FormData();
+      clearAnalysis();
+      $("analysis").textContent = "בודקים את הצילומים ואת קנה המידה…";
+      resetReview();
+      payload.set("context",[specLines(),sizes(),value("reference")].join("\n"));
+      for (const item of siteFiles().slice(0,6)) payload.append("measurement_photos",item.file);
+      const result = await post(config.aiMeasurementsUrl,payload);
+      const added = [];
+      for (const axis in axes) {
+        const n = result["estimated_" + axis + "_m"];
+        if (!dimension(axis).value && Number.isFinite(n) && n > 0 && n <= 9999.99) {
+          setSize(axis,n,"AI");
+          added.push(axes[axis] + " " + n + " מ׳");
+        }
+      }
+      const confidence = result.confidence === "high" ? "גבוהה" : "בינונית";
+      measurementNote = added.length
+        ? ["אומדן AI בלבד – " + added.join(", "), "ביטחון " + confidence, result.visible_reference, result.explanation_he, "נדרש אימות בשטח."].filter(Boolean).join(" · ")
+        : "לא נוספו מידות חדשות. " + (result.explanation_he || "נדרש קנה מידה ברור.");
+      return measurementNote;
+    });
+  };
+  $("visualize").onclick = () => task($("visual-status"),"מכינים הדמיה, זה עשוי לקחת כדקה…",async () => {
+    const payload = new FormData();
+    payload.set("description",brief());
+    if (siteFiles().length) payload.append("site_photo",siteFiles()[0].file);
+    const result = await post(config.aiVisualizationUrl,payload,100000);
+    if (!result.image?.startsWith("data:image/png;base64,")) throw new Error("לא התקבלה הדמיה תקינה.");
+    const raw = atob(result.image.split(",")[1]);
+    visualFile = new File([Uint8Array.from(raw,c => c.charCodeAt(0))],"concept.png",{type:"image/png"});
+    $("visual").src = result.image;
+    $("visual").hidden = false;
+    $("include-visual").hidden = files.length >= 12 || visualFile.size > 10*1024*1024;
+    $("attach").checked = !$("include-visual").hidden;
+    control("reviewed").checked = false;
+    return "הדמיה רעיונית בלבד, בכפוף לתכנון מקצועי." + ($("include-visual").hidden ? " ההדמיה לתצוגה בלבד עקב מגבלת הקבצים." : "");
+  });
+  $("open-chat").onclick = () => {
+    if (step !== 4) return;
+    $("chat").hidden = !$("chat").hidden;
+    $("open-chat").setAttribute("aria-expanded", !$("chat").hidden);
+    $("open-chat").textContent = $("chat").hidden ? "פתיחת צ׳אט עם AI" : "סגירת הצ׳אט";
+    if (!$("chat").hidden) $("question").focus();
+  };
+  function addNote(text, node) {
+    const next = [value("note"),text].filter(Boolean).join("\n");
+    if (next.length > 1600) {
+      $("chat-status").textContent = "ההערה ארוכה מדי. קצרו אותה לפני הצירוף.";
+      return;
+    }
+    control("note").value = next;
+    control("note").dispatchEvent(new Event("input",{bubbles:true}));
+    node.remove();
+    $("chat-status").textContent = "ההערה צורפה. אפשר לערוך אותה לפני השליחה.";
+  }
+  function sendQuestion() {
+    const question = $("question").value.trim();
+    if (!question || step !== 4 || $("chat").hidden) return;
+    task($("chat-status"),"בודקים את פרטי הפרויקט…",async () => {
+      const payload = new FormData();
+      payload.set("question",question);
+      payload.set("project",brief());
+      payload.set("history",JSON.stringify(history.slice(-6)));
+      for (const item of siteFiles().slice(0,2)) payload.append("site_photo",item.file);
+      const {reply,note} = await post(config.reviewUrl,payload);
+      history.push({question,reply});
+      $("question").value = "";
+      $("messages").append(element("p",question,"user"),element("p",reply));
+      if (note) {
+        const suggestion = button("＋ צירוף להערה – " + note, () => addNote(note,suggestion));
+        $("messages").append(suggestion);
+      }
+      $("messages").scrollTop = $("messages").scrollHeight;
+    });
+  }
+  $("send").onclick = sendQuestion;
+  $("question").onkeydown = event => {
+    if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); sendQuestion(); }
+  };
+  async function submit() {
+    const payload = data();
+    payload.set("category",category.slug);
+    payload.set("flow","guided");
+    payload.set("submission_id",config.submissionId);
+    payload.set("measurement_method",[...new Set(Object.values(sources))].join(", ") || "ללא מדידה");
+    payload.set("measurement_note",[sizes(),value("reference"),measurementNote].filter(Boolean).join("\n"));
+    const area = dimension("width").valueAsNumber * dimension("length").valueAsNumber;
+    if (area > 0 && area < 999999.99) payload.set("work_area",area.toFixed(2));
+    if (category.slug === "pergolas") {
+      payload.set("pergola_design",value("style"));
+      payload.set("pergola_electricity",payload.getAll("pergola_electricity").join(", "));
+    }
+    const attachments = [...files];
+    if (visualFile && $("attach").checked) attachments.push({file:visualFile,caption:"הדמיית AI להמחשה בלבד"});
+    for (const item of attachments) {
+      payload.append("measurement_photos",item.file);
+      payload.append("photo_captions",item.caption);
+    }
+    const result = await post(config.submitUrl,payload,100000);
+    if (!result.ok) throw new Error("הבקשה לא נשמרה. נסו שוב.");
+    submitted = true;
+    const done = element("div","","success");
+    done.append(element("h1","הבקשה נשמרה בהצלחה"),element("p","בקשה מספר " + result.requestId + " · יעד הבקשה – " + result.recipient));
+    const home = element("a","חזרה לדף הבית","outline");
+    home.href = "/";
+    home.style.display = "inline-block";
+    done.append(home);
+    form.replaceChildren(done);
+    window.scrollTo(0,0);
+  }
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (busy || submitted || !validateStep()) return;
+    if (step < 4) go(step+1);
+    else if (event.submitter === $("next")) task($("error"),"שומרים את הפרטים והתמונות…",submit);
+  };
+  const addMessage = text => { $("camera-status").textContent = text; };
   const arStart = document.querySelector("#assistant-ar-start");
   const arScreen = document.querySelector("#ar-measurement");
   const arCanvas = document.querySelector("#ar-canvas");
@@ -44,391 +518,6 @@
   const scanStatus = document.querySelector("#scan-status");
   const scanCapture = document.querySelector("#scan-capture");
   const scanClose = document.querySelector("#scan-close");
-  const data = { name: config.customerName || "", width: "", length: "", height: "" };
-  const pergolaQuestions = [
-    ["purpose", "למה הפרגולה תשמש? למשל פינת ישיבה, אחסון או חנייה.", "ספרו איך תרצו להשתמש בה", "שימוש בפרגולה"],
-    ["placement", "איפה מתקינים — בחצר, במרפסת או על הגג?", "מיקום הפרגולה בשטח", "מיקום ההתקנה"],
-    ["floor", "באיזו קומה תהיה הפרגולה? אפשר לכתוב קומת קרקע.", "למשל: קומת קרקע או קומה 3", "קומה"],
-    ["crane", "אם יהיה צורך במנוף, האם יש גישה לרכב סמוך לשטח? אם לא בטוחים, כתבו ׳לא יודע׳ — בעל העסק יבדוק.", "תארו את הגישה לשטח", "גישה למנוף"],
-    ["design", "איזה מראה וחומר תרצו לפרגולה? בהמשך אפשר לצרף תמונת דוגמה. גם ׳אשמח להמלצה׳ מתאים.", "למשל: אלומיניום בגוון עץ", "מראה וחומר מועדפים"],
-    ["roofing", "תרצו גם הגנה מגשם או הצללה בלבד? אם יש העדפה לקירוי, למשל סנטף, ספרו לי.", "סנטף, קירוי אחר, הצללה בלבד או התייעצות", "קירוי והצללה"],
-    ["electricity", "האם צריך תאורה, שקעים, מאוורר או הכנה לחשמל? האם חשוב שהחיווט יהיה נסתר?", "מה נדרש בחשמל, או ללא חשמל", "חשמל וחיווט"],
-  ];
-  let pergolaFlow = false;
-  let lastQuestion = "";
-  let detectedCategory = "";
-  const conversation = [];
-  const inspiration = document.querySelector("#assistant-inspiration");
-  const progress = document.querySelector("#assistant-progress");
-  const projectFiles = [];
-  const captions = new Map();
-  const measurementSources = new Set();
-  const greeting = config.customerName
-    ? `היי ${config.customerName} 👋 ${config.businessName} הזמין אותך להכין בקשה עבור ״${config.projectLabel}״. מה תרצו לעשות בפרויקט?`
-    : "היי, אני OrPro Assist 👋 ספרו לי במילים שלכם: מה תרצו לעשות בבית?";
-  const questions = [
-    ["project", greeting, "למשל: אני רוצה לשפץ את המטבח..."],
-    ["location", "באיזו עיר או אזור נמצא הפרויקט?", "עיר או אזור"],
-    ["details", "מה חשוב שבעל העסק ידע? למשל המצב הקיים, הסגנון הרצוי ומתי תרצו להתחיל.", "פרטים נוספים, או 'דלג'"],
-    ["photos", "בואו נראה את הפרויקט. אפשר לצלם ארבע זוויות בהדרכה או לצרף תמונות קיימות. אין צורך למדוד.", ""],
-    ...(!config.customerName ? [["name", "איך קוראים לכם?", "שם מלא"]] : []),
-    ["phone", "מה מספר הטלפון לחזרה?", "050-1234567"],
-    ["email", "מה האימייל לקבלת הצעת המחיר? אפשר לכתוב 'דלג'.", "name@example.com"],
-  ];
-  let step = 0;
-  let busy = false;
-  let submitted = false;
-  const addMessage = (text, type) => {
-    const bubble = document.createElement("div");
-    bubble.className = `assistant-bubble ${type}`;
-    bubble.textContent = text;
-    messages.appendChild(bubble);
-    messages.scrollTop = messages.scrollHeight;
-  };
-  const showError = (text) => {
-    errorBox.textContent = text;
-    errorBox.hidden = !text;
-  };
-  const ask = () => {
-    const [key, question, placeholder] = questions[step];
-    lastQuestion = question;
-    progress.textContent = key === "photos" ? "02 / תמונות ומידות" : ["name", "phone", "email"].includes(key) ? "03 / פרטים וסיכום" : "01 / מכירים את הפרויקט";
-    addMessage(question, "bot");
-    input.placeholder = placeholder;
-    input.type = key === "phone" ? "tel" : "text";
-    input.inputMode = key === "phone" ? "tel" : key === "email" ? "email" : "text";
-    input.maxLength = key === "project" || key === "details" ? 4000 : key === "email" ? 254 : pergolaQuestions.some(([field]) => field === key) ? 1000 : 100;
-    upload.hidden = key !== "photos";
-    compose.hidden = key === "photos";
-    const options = {
-      project: [["פרגולה", "אני רוצה לתכנן פרגולה"], ["שיפוץ", "אני רוצה לתכנן שיפוץ"], ["מטבח", "אני רוצה לשפץ מטבח"], ["אינסטלציה", "יש לי בעיית אינסטלציה"]],
-      purpose: [["פינת ישיבה", "פינת ישיבה ואירוח"], ["חניה", "חניה לרכב"], ["אחסון", "אחסון"], ["עדיין לא בטוח/ה", "עדיין לא בטוח/ה"]],
-      placement: [["חצר", "בחצר"], ["מרפסת", "במרפסת"], ["גג", "על הגג"]],
-      roofing: [["קירוי מלא", "קירוי מלא להגנה מגשם"], ["הצללה", "הצללה בלבד"], ["סנטף", "קירוי סנטף"]],
-      electricity: [["תאורה", "צריך תאורה"], ["שקעים", "צריך שקעים"], ["ללא חשמל", "ללא חשמל"]],
-    }[key] || [];
-    quickOptions.replaceChildren();
-    options.forEach(([label, value]) => { const button = document.createElement("button"); button.type = "button"; button.textContent = label; button.addEventListener("click", () => { input.value = value; answer(); }); quickOptions.appendChild(button); });
-    quickOptions.hidden = !options.length || key === "photos";
-    if (key !== "photos" && step > 0) input.focus({ preventScroll: true });
-  };
-  const categorySlug = (value) => {
-    if (config.categorySlug) return config.categorySlug;
-    if (detectedCategory) return detectedCategory;
-    // Routing is confirmed by the customer on the review screen.
-    const rules = [
-      [/נזיל|צנר|ברז|סתימ|ביוב|אינסטל/, "plumbing"],
-      [/פרגול|דק|הצלל/, "pergolas"],
-      [/חשמל|שקע|תאור|לוח/, "electricity"],
-      [/מטבח|ארון|נגר/, "kitchens"],
-      [/שיפו|ריצו|גבס|צבע/, "renovations"],
-    ];
-    const guess = rules.find(([pattern]) => pattern.test(value))?.[1];
-    if (config.categories.some((item) => item.slug === guess)) return guess;
-    return config.categories.find((item) => value.includes(item.name))?.slug || "";
-  };
-  const refreshPhotos = () => {
-    photoPreview.replaceChildren();
-    photoCount.textContent = projectFiles.length
-      ? `צורפו ${projectFiles.length} תמונות. אפשר להוסיף או להסיר לפני השליחה.`
-      : "עדיין לא נוספו תמונות פרויקט.";
-    projectFiles.forEach((file, index) => {
-      const card = document.createElement("figure");
-      const image = document.createElement("img");
-      const url = URL.createObjectURL(file);
-      image.src = url;
-      image.alt = captions.get(file) || `תמונה ${index + 1}`;
-      image.onload = image.onerror = () => URL.revokeObjectURL(url);
-      const caption = document.createElement("figcaption");
-      caption.textContent = image.alt;
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.textContent = "הסרה";
-      remove.addEventListener("click", () => {
-        projectFiles.splice(projectFiles.indexOf(file), 1);
-        captions.delete(file);
-        refreshPhotos();
-      });
-      card.append(image, caption, remove);
-      photoPreview.appendChild(card);
-    });
-  };
-  const addMeasurementPhoto = (file, caption = "צילום פרויקט") => {
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 10 * 1024 * 1024) {
-      showError("אפשר לצרף תמונות JPG, PNG או WEBP עד 10MB לתמונה.");
-      return false;
-    }
-    if (projectFiles.some((item) => item.name === file.name && item.size === file.size && item.lastModified === file.lastModified)) return true;
-    if (projectFiles.length >= 12) {
-      showError("אפשר לצרף עד 12 תמונות. הסירו תמונה לפני הוספת צילום נוסף.");
-      return false;
-    }
-    projectFiles.push(file);
-    captions.set(file, caption);
-    refreshPhotos();
-    return true;
-  };
-  const finish = () => {
-    compose.hidden = true;
-    upload.hidden = true;
-    review.hidden = false;
-    reviewFields.replaceChildren();
-    const field = (key, label, value, type = "text") => {
-      const wrapper = document.createElement("label");
-      wrapper.textContent = label;
-      const control = document.createElement(type === "textarea" ? "textarea" : "input");
-      if (type !== "textarea") control.type = type;
-      control.name = `review_${key}`;
-      control.value = value || "";
-      control.required = ["name", "phone", "project"].includes(key);
-      control.maxLength = key === "project" ? 9000 : key === "phone" ? 30 : key === "email" ? 254 : pergolaQuestions.some(([field]) => field === key) ? 1000 : 100;
-      wrapper.appendChild(control);
-      reviewFields.appendChild(wrapper);
-    };
-    field("name", "שם הלקוח", data.name);
-    field("phone", "טלפון", data.phone, "tel");
-    field("email", "אימייל (לא חובה)", data.email, "email");
-    field("location", "עיר / אזור", data.location);
-    field("project", "תיאור העבודה", [data.project, data.details].filter(Boolean).join("\n\n"), "textarea");
-    if (pergolaFlow) pergolaQuestions.forEach(([key, , , label]) => field(key, label, data[key], "textarea"));
-    progress.textContent = "03 / בודקים ושולחים";
-    if (!config.categorySlug) {
-      const label = document.createElement("label");
-      label.textContent = "תחום העבודה — ודאו שהבקשה מגיעה לבעל המקצוע הנכון";
-      const select = document.createElement("select");
-      select.name = "review_category";
-      select.required = true;
-      select.add(new Option("בחרו תחום", ""));
-      config.categories.forEach((item) => select.add(new Option(item.name, item.slug)));
-      select.value = categorySlug(data.project);
-      label.appendChild(select);
-      reviewFields.appendChild(label);
-    }
-    const summary = document.createElement("p");
-    summary.textContent = `${projectFiles.length} תמונות יצורפו לבקשה. יעד: ${config.businessName || "בעלי המקצוע הפעילים בתחום הנבחר"}.`;
-    reviewFields.appendChild(summary);
-    const visualButton = document.createElement("button");
-    visualButton.type = "button";
-    visualButton.className = "assistant-visualize-button";
-    visualButton.textContent = "✨ צור הדמיית AI ראשונית";
-    const visualStatus = document.createElement("p");
-    visualStatus.className = "measurement-note";
-    const visualPreview = document.createElement("img");
-    visualPreview.className = "assistant-visual-preview";
-    visualPreview.alt = "הדמיית AI ראשונית של הפרויקט";
-    visualPreview.hidden = true;
-    visualButton.addEventListener("click", async () => {
-      visualButton.disabled = true; visualButton.textContent = "מכין הדמיה…";
-      const payload = new URLSearchParams({ description: [data.project, data.details, data.design, data.roofing, data.purpose, data.placement].filter(Boolean).join("; ") });
-      try {
-        const response = await fetch(config.aiVisualizationUrl, { method: "POST", body: payload, credentials: "same-origin", headers: { "X-CSRFToken": form.elements.namedItem("csrfmiddlewaretoken").value } });
-        const result = await response.json();
-        if (result.available && result.image) { visualPreview.src = result.image; visualPreview.hidden = false; visualStatus.textContent = "הדמיה להמחשה בלבד — אינה תכנית ביצוע."; }
-        else visualStatus.textContent = result.message || "ההדמיה אינה זמינה כרגע.";
-      } catch (_) { visualStatus.textContent = "ההדמיה אינה זמינה כרגע, אפשר להמשיך לשליחת הבקשה."; }
-      visualButton.disabled = false; visualButton.textContent = "✨ צור הדמיה מחדש";
-    });
-    reviewFields.append(visualButton, visualStatus, visualPreview);
-    const measured = ["width", "length", "height"].filter((key) => data[key]);
-    if (measured.length) {
-      const note = document.createElement("p");
-      const labels = { width: "רוחב", length: "אורך", height: "גובה" };
-      note.textContent = "מידות משוערות: " + measured.map((key) => `${labels[key]} ${data[key]} מ׳`).join(" · ");
-      reviewFields.appendChild(note);
-    } else {
-      const note = document.createElement("p");
-      note.className = "measurement-note";
-      note.textContent = "נדרשת מדידה: לא נאספו מידות. תמונות רגילות משמשות להתרשמות, ואינן מדידה במטרים.";
-      reviewFields.appendChild(note);
-    }
-    addMessage("כל הפרטים מוכנים. אפשר לבדוק ולתקן אותם לפני השליחה.", "bot");
-  };
-  const advance = () => {
-    step += 1;
-    while (step < questions.length && !["photos", "phone", "email"].includes(questions[step][0]) && data[questions[step][0]]) step += 1;
-    if (step < questions.length) ask(); else finish();
-  };
-  const answer = async () => {
-    if (busy || submitted || step >= questions.length) return;
-    const value = input.value.trim();
-    if (!value) return;
-    const key = questions[step][0];
-    if (key === "photos") return;
-    if (key === "phone" && (!/^[+\d\s()\-]+$/.test(value) || !/^\d{8,15}$/.test(value.replace(/\D/g, "")))) {
-      showError("נא להזין מספר טלפון מלא ותקין.");
-      return;
-    }
-    if (key === "email" && value !== "דלג" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-      showError("נא להזין אימייל תקין או לכתוב 'דלג'.");
-      return;
-    }
-    showError("");
-    if (!["phone", "email"].includes(key)) {
-      busy = true;
-      send.disabled = true;
-      input.disabled = true;
-      send.textContent = "…";
-      form.setAttribute("aria-busy", "true");
-      try {
-        const response = await fetch(config.understandUrl, {
-          method: "POST", credentials: "same-origin", signal: AbortSignal.timeout(30000),
-          headers: { "Content-Type": "application/json", "X-CSRFToken": form.elements.namedItem("csrfmiddlewaretoken").value },
-          body: JSON.stringify({ field: key, question: lastQuestion, answer: value,
-            known: Object.fromEntries(Object.entries(data).filter(([field]) => !["phone", "email", "width", "length", "height"].includes(field))),
-            history: conversation.slice(-12), category: config.categorySlug || detectedCategory }),
-        });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.message || "שירות השיחה לא זמין כרגע.");
-        conversation.push({ question: lastQuestion, answer: value });
-        addMessage(value, "customer");
-        input.value = "";
-        Object.entries(result.updates).forEach(([field, answer]) => { if (answer !== null) data[field] = answer; });
-        if (!result.accepted) {
-          lastQuestion = result.reply;
-          addMessage(result.reply, "bot");
-          return;
-        }
-        if (key === "project" && !config.categorySlug && config.categories.some((category) => category.slug === result.category)) detectedCategory = result.category;
-        if (!pergolaFlow && categorySlug(data.project || "") === "pergolas") {
-          pergolaFlow = true;
-          questions.splice(step + 1, 0, ...pergolaQuestions);
-        }
-        addMessage(result.reply, "bot");
-        advance();
-      } catch (error) {
-        showError(error.name === "TimeoutError" ? "התשובה מתעכבת. ההודעה נשמרה בשדה; נסו שוב." : error.message);
-      } finally {
-        busy = false;
-        send.disabled = false;
-        input.disabled = false;
-        send.textContent = "↑";
-        form.removeAttribute("aria-busy");
-        if (!compose.hidden) input.focus({ preventScroll: true });
-      }
-      return;
-    }
-    data[key] = value === "דלג" && key === "email" ? "" : value;
-    addMessage(value, "customer");
-    input.value = "";
-    advance();
-  };
-  const submitRequest = async () => {
-    if (busy || submitted || !form.reportValidity()) return;
-    busy = true;
-    submitButton.disabled = true;
-    editButton.disabled = true;
-    submitButton.textContent = "שומר את הבקשה והתמונות…";
-    showError("");
-    const payload = new FormData();
-    const value = (key) => form.elements.namedItem(`review_${key}`)?.value.trim() || "";
-    const fields = {
-      name: value("name"), phone: value("phone"), email: value("email"),
-      city: value("location"), address: value("location"), description: value("project"),
-      service_type: data.project, category: config.categorySlug || value("category"),
-      submission_id: config.submissionId,
-      estimated_width: data.width || "", estimated_length: data.length || "", estimated_height: data.height || "",
-      measurement_method: [...measurementSources].join(", ") || "ללא מדידה",
-      csrfmiddlewaretoken: form.elements.namedItem("csrfmiddlewaretoken").value,
-    };
-    Object.entries(fields).forEach(([key, val]) => payload.append(key, val));
-    if (pergolaFlow) pergolaQuestions.forEach(([key]) => payload.append(`pergola_${key}`, value(key)));
-    projectFiles.forEach((file) => {
-      payload.append("measurement_photos", file, file.name);
-      payload.append("photo_captions", captions.get(file) || "צילום פרויקט");
-    });
-    try {
-      const response = await fetch(config.submitUrl, {
-        method: "POST", body: payload, credentials: "same-origin",
-        headers: { "X-Requested-With": "XMLHttpRequest" },
-      });
-      const result = await response.json().catch(() => null);
-      if (!response.ok || !result?.ok) {
-        const details = result?.errors ? Object.values(result.errors).flat().join(" ") : "";
-        throw new Error(details || result?.message || "השליחה לא הושלמה. הפרטים והתמונות נשארו כאן; אפשר לנסות שוב.");
-      }
-      submitted = true;
-      review.hidden = true;
-      addMessage(`הבקשה נשמרה בהצלחה ✓ מספר בקשה: ${result.requestId}. ${result.direct ? "הפרטים והתמונות זמינים כעת בפאנל של " + result.recipient : "הפרטים והתמונות זמינים כעת לבעלי המקצוע בתחום שנבחר ולמנהל האתר"}.`, "bot");
-      stopCamera();
-      stopScan();
-    } catch (error) {
-      showError(error.message || "החיבור הופסק. אפשר לנסות שוב.");
-    } finally {
-      busy = false;
-      submitButton.disabled = false;
-      editButton.disabled = false;
-      submitButton.textContent = "אישור ושליחת הבקשה";
-    }
-  };
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    if (!review.hidden) submitRequest(); else answer();
-  });
-  send.addEventListener("click", answer);
-  input.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); answer(); }
-  });
-  photos.addEventListener("change", () => {
-    showError("");
-    [...photos.files].forEach((file) => addMeasurementPhoto(file));
-    photos.value = "";
-  });
-  const analyzePhotos = () => {
-    const payload = new FormData();
-    projectFiles.filter((file) => !captions.get(file)?.includes("השראה")).forEach((file) => payload.append("measurement_photos", file, file.name));
-    if (![...payload.keys()].length) return Promise.resolve();
-    addMessage("אני מנתח את תמונות השטח כדי לבדוק אם אפשר להעריך מידות…", "bot");
-    return fetch(config.aiMeasurementsUrl, { method: "POST", body: payload, credentials: "same-origin", headers: { "X-CSRFToken": form.elements.namedItem("csrfmiddlewaretoken").value } })
-      .then((response) => response.json())
-      .then((result) => {
-        if (result.available) {
-          const labels = { estimated_width_m: ["רוחב", "width"], estimated_length_m: ["אורך", "length"], estimated_height_m: ["גובה", "height"] };
-          Object.entries(labels).forEach(([key, [, field]]) => { if (result[key] !== null && Number(result[key]) > 0) data[field] = Number(result[key]).toFixed(2); });
-          const values = Object.entries(labels).filter(([key]) => result[key] !== null).map(([key, [label]]) => `${label} ${Number(result[key]).toFixed(2)} מ׳`);
-          addMessage(values.length ? `לפי התמונות, המידות המשוערות הן: ${values.join(" · ")}. רמת ביטחון: ${result.confidence || "נמוכה"}. בעל העסק יאמת את המידות.` : "לא נמצאה בתמונות נקודת ייחוס אמינה, לכן לא אנחש מידות.", "bot");
-        } else addMessage(result.message || "לא הצלחתי לנתח את התמונות כרגע. הן עדיין יצורפו לבקשה.", "bot");
-      })
-      .catch(() => addMessage("לא הצלחתי לנתח את התמונות כרגע. הן עדיין יצורפו לבקשה.", "bot"));
-  };
-  quickPhotos?.addEventListener("change", () => {
-    showError("");
-    [...quickPhotos.files].forEach((file) => addMeasurementPhoto(file));
-    quickPhotos.value = "";
-    if (projectFiles.length) { addMessage(`צירפתי תמונה לבקשה (${projectFiles.length} תמונות בסך הכול)`, "customer"); analyzePhotos(); }
-  });
-  inspiration.addEventListener("change", () => {
-    showError("");
-    [...inspiration.files].forEach((file) => addMeasurementPhoto(file, "תמונת השראה — אינה צילום השטח"));
-    inspiration.value = "";
-  });
-  const completePhotos = () => {
-    if (questions[step]?.[0] !== "photos") return;
-    showError("");
-    addMessage(projectFiles.length ? `צירפתי ${projectFiles.length} תמונות של הפרויקט` : "אין לי תמונות כרגע", "customer");
-    if (!projectFiles.length) { advance(); return; }
-    if (!projectFiles.some((file) => !captions.get(file)?.includes("השראה"))) { advance(); return; }
-    const button = photosDone;
-    button.disabled = true;
-    button.textContent = "מנתח את התמונות…";
-    analyzePhotos()
-      .finally(() => { button.disabled = false; button.textContent = "סיימתי להעלות צילומי פרויקט ←"; advance(); });
-  };
-  photosDone.addEventListener("click", completePhotos);
-  skipPhoto.addEventListener("click", completePhotos);
-  submitButton.addEventListener("click", submitRequest);
-  editButton.addEventListener("click", () => {
-    data.name = form.elements.namedItem("review_name").value;
-    data.phone = form.elements.namedItem("review_phone").value;
-    data.email = form.elements.namedItem("review_email").value;
-    data.location = form.elements.namedItem("review_location").value;
-    data.project = form.elements.namedItem("review_project").value;
-    data.details = "";
-    if (pergolaFlow) pergolaQuestions.forEach(([key]) => { data[key] = form.elements.namedItem(`review_${key}`).value; });
-    review.hidden = true;
-    step = questions.findIndex(([key]) => key === "photos");
-    ask();
-  });
-
   let arSession;
   let arPoints = [];
   let arPosition;
@@ -502,8 +591,7 @@
       if (arPoints.length !== 2) return;
       const meters = distance(arPoints[0], arPoints[1]).toFixed(2);
       if (!Number.isFinite(Number(meters)) || Number(meters) <= 0 || Number(meters) > 9999.99) return;
-      measurementSources.add("AR");
-      data[button.dataset.arDimension] = meters;
+      setSize(button.dataset.arDimension, meters, "AR");
       addMessage(`מדידת AR נשמרה: ${button.dataset.arDimension === "width" ? "רוחב" : "אורך"} ${meters} מ׳`, "customer");
       await stopAR();
     });
@@ -596,6 +684,7 @@
   };
   a4Start.addEventListener("click", async () => {
     stopCamera();
+    a4Canvas.hidden = a4Actions.hidden = true;
     a4Screen.hidden = false;
     a4Camera.hidden = false;
     try {
@@ -694,14 +783,13 @@
     button.addEventListener("click", () => {
       const meters = a4Actions.dataset.meters;
       if (!Number.isFinite(Number(meters)) || Number(meters) <= 0 || Number(meters) > 9999.99) return;
-      measurementSources.add("צילום A4");
-      data[button.dataset.a4Dimension] = meters;
+      setSize(button.dataset.a4Dimension, meters, "צילום A4");
       addMessage(`מדידה מצילום A4 נשמרה: ${button.dataset.a4Dimension === "width" ? "רוחב" : "אורך"} ${meters} מ׳`, "customer");
       a4Screen.hidden = true;
-      if (questions[step]?.[0] === "photos") addMessage("צירפתי גם צילום מדידה עם דף A4", "customer");
     });
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden) { stopCamera(); stopScan(); } });
   window.addEventListener("pagehide", () => { stopCamera(); stopScan(); });
-  ask();
+  configure();
+  go(step, true);
 })();

@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>הצעת מחיר | {{ business.name }}</title>
-    <link rel="stylesheet" href="{% static 'planner/portal.css' %}" />
+    <link rel="stylesheet" href="{% static 'planner/portal.css' %}?v=guided1" />
   </head>
   <body class="portal">
     <main class="shell" style="max-width: 620px">
@@ -15,7 +15,7 @@
       </section>
       <section class="card">
         <p class="muted">מחיר כולל</p>
-        <h1 style="color: #edb75c">₪ {{ offer.price }}</h1>
+        <h1 style="color: var(--gold)">₪ {{ offer.price }}</h1>
         <p style="white-space: pre-line">
           {{ offer.message|default:"פרטי ההצעה נמסרו על ידי בעל העסק." }}
         </p>

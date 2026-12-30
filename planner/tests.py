@@ -251,3 +251,21 @@ class IntakeFlowTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context["quote_form"].errors)
         self.assertEqual(DirectOffer.objects.count(), 0)
+
+    def test_guided_review_requires_consent_and_only_sends_approved_note(self):
+        data = self.payload(flow="guided", service_type="שיפוץ מלא", details="צביעה",
+                            note="כולל פינוי", description="טיוטה ישנה", history="שיחה פרטית")
+        self.assertEqual(self.submit(direct=True, data=data).status_code, 400)
+        self.assertFalse(ServiceRequest.objects.exists())
+        data.update(reviewed="yes", measurement_photos=[photo()], photo_captions=["הדמיית AI"])
+        response = self.submit(direct=True, data=data)
+        self.assertEqual(response.status_code, 200)
+        item = ServiceRequest.objects.get(pk=response.json()["requestId"])
+        self.assertEqual(item.link.business, self.business)
+        self.assertEqual(item.description, f"{self.category.name} – שיפוץ מלא\nצביעה\nהערת הלקוח – כולל פינוי")
+        self.assertEqual([message.to for message in mail.outbox], [[self.business.email]])
+        self.client.force_login(self.owner)
+        page = self.client.get(reverse("business_request", args=[item.pk]))
+        self.assertContains(page, "כולל פינוי")
+        self.assertContains(page, "הדמיית AI")
+        self.assertNotContains(page, "שיחה פרטית")

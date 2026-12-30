@@ -18,6 +18,8 @@ def site_settings():
 
 
 def configurator(request):
+    if request.method == "GET":
+        return redirect("category_request", slug="pergolas")
     if request.method == "POST":
         data = request.POST
         try:
@@ -88,7 +90,7 @@ def offer_thanks(request):
 
 
 def services(request):
-    return render(request, "planner/services.html", {"categories": ServiceCategory.objects.filter(is_active=True)})
+    return home(request)
 
 
 def business_signup(request):
@@ -149,21 +151,6 @@ def client_request(request, token):
     return client_chat(request, token)
 
 
-def category_options(slug):
-    values = {
-        "pergolas": {"type": ["אלומיניום", "עץ", "ביוקלימטית", "תיקון פרגולה"], "style": ["שלבים מתכווננים", "פוליקרבונט", "בד הצללה", "עדיין לא בטוח/ה"], "extras": ["תאורה", "סגירת צד", "מרזב", "הצללה חשמלית"]},
-        "kitchens": {"type": ["מטבח חדש", "שיפוץ מטבח", "החלפת חזיתות", "נגרות משלימה"], "style": ["מודרני", "כפרי", "קלאסי", "עדיין לא בטוח/ה"], "extras": ["אי למטבח", "שיש", "ארונות גבוהים", "תאורה"]},
-        "plumbing": {"type": ["נזילה", "פתיחת סתימה", "התקנת כלים סניטריים", "צנרת חדשה"], "style": ["תיקון נקודתי", "שדרוג חדר רחצה", "בדיקת איתור נזילה", "אחר"], "extras": ["הגעה דחופה", "מצלמת ביוב", "החלפת ברז", "איטום"]},
-        "electricity": {"type": ["תיקון תקלה", "נקודות חשמל", "לוח חשמל", "תאורה"], "style": ["דירה", "בית פרטי", "עסק", "חוץ"], "extras": ["חשמל חכם", "עמדת טעינה", "גופי תאורה", "אישור חשמלאי"]},
-        "renovations": {"type": ["שיפוץ מלא", "חדר רחצה", "צביעה וגבס", "ריצוף"], "style": ["דירה", "בית פרטי", "משרד", "חנות"], "extras": ["הריסה ופינוי", "עיצוב פנים", "נגרות", "ניקיון אחרי שיפוץ"]},
-    }
-    category = ServiceCategory.objects.filter(slug=slug).first()
-    if category and any([category.work_types, category.styles, category.extras]):
-        split = lambda text: [line.strip() for line in text.splitlines() if line.strip()]
-        return {"type": split(category.work_types) or ["עבודה חדשה", "תיקון", "שדרוג"], "style": split(category.styles) or ["סטנדרטי"], "extras": split(category.extras)}
-    return values.get(slug, {"type": ["עבודה חדשה", "תיקון", "שדרוג"], "style": ["סטנדרטי"], "extras": []})
-
-
 def request_configuration(request):
     return json.dumps({"סוג עבודה": request.POST.get("service_type", ""), "סגנון/פתרון": request.POST.get("style", ""), "תוספות": request.POST.getlist("extras")}, ensure_ascii=False)
 
@@ -194,22 +181,11 @@ def offer_measurements(request):
 
 def category_request(request, slug):
     category = get_object_or_404(ServiceCategory, slug=slug, is_active=True)
-    if slug == "pergolas" and request.method == "GET":
-        context = chat_context()
-        context["assistant_config"]["categorySlug"] = slug
-        return render(request, "planner/home.html", context)
-    tips = {
-        "kitchens": "ציינו מידות קיר, סגנון מועדף ומוצרי חשמל קיימים.",
-        "plumbing": "ציינו היכן הבעיה, מתי התחילה והאם מדובר במקרה דחוף.",
-        "electricity": "ציינו מה נדרש וכמה נקודות/חדרים מעורבים.",
-        "renovations": "ציינו אילו חדרים לשיפוץ, גודל משוער ומועד רצוי.",
-        "pergolas": "ציינו מידות, סוג החצר וצפו באשף הפרגולות לתכנון מפורט.",
-    }
-    options = category_options(slug)
-    tip = category.request_tip or tips.get(slug, "")
     if request.method == "POST":
         return receive_intake(request, category=category)
-    return render(request, "planner/category_request.html", {"category": category, "tip": tip, "options": options})
+    context = chat_context()
+    context["assistant_config"]["categorySlug"] = slug
+    return render(request, "planner/home.html", context)
 
 
 def _quote_workspace(request, business, item, kind):

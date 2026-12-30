@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>דשבורד | {{ business.name }}</title>
-    <link rel="stylesheet" href="{% static 'planner/portal.css' %}" />
+    <link rel="stylesheet" href="{% static 'planner/portal.css' %}?v=guided1" />
   </head>
   <body class="portal">
     <main class="shell">
@@ -31,7 +31,7 @@
             <p>{{ item.description|truncatechars:140 }}</p>
             <a class="button" href="{% url 'business_request' item.pk %}">פתיחת הבקשה והתמונות</a>
           </li>
-          {% empty %}<li class="muted">כשהלקוח ישלים את השיחה בקישור האישי, הבקשה תופיע כאן.</li>{% endfor %}
+          {% empty %}<li class="muted">כשהלקוח ישלים את הפרטים בקישור האישי, הבקשה תופיע כאן.</li>{% endfor %}
         </ul>
       </section>
       <section class="card">
@@ -109,8 +109,8 @@
         </ul>
       </section>
       <section class="card" style="margin-top: 16px">
-        <h2>הזמנת לקוח לשיחה אישית</h2>
-        <p>מזינים שם לקוח ושם פרויקט. הבוט יפנה ללקוח בשמו ויחזיר את הבקשה ישירות אליך.</p>
+        <h2>קישור אישי ללקוח</h2>
+        <p>מזינים שם לקוח ושם פרויקט. הלקוח יקבל טופס מותאם אישית והבקשה תגיע ישירות אליך.</p>
         <form method="post" action="{% url 'create_client_link' %}">
           {% csrf_token %}
           {{ link_form.as_p }}

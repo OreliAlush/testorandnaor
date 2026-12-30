@@ -9,7 +9,7 @@
       href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;700;800&family=Rubik:wght@500;700;900&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="{% static 'planner/portal.css' %}" />
+    <link rel="stylesheet" href="{% static 'planner/portal.css' %}?v=guided1" />
   </head>
   <body class="portal">
     <main class="shell">
@@ -19,8 +19,8 @@
       </header>
       <section class="hero">
         <p class="pill">ניסיון שאפשר לראות</p>
-        <h1>המומחים שלנו והעבודות שלהם.</h1>
-        <p>הכירו בעלי מקצוע נבחרים והתרשמו מפרויקטים אמיתיים.</p>
+        <h1>{{ site.experts_title }}</h1>
+        <p>{{ site.experts_lead }}</p>
       </section>
       <section class="grid">
         {% for expert in experts %}
@@ -62,7 +62,7 @@
         </article>
         {% empty %}
         <p class="muted">
-         אין עוד מומחים כרגע 
+         טרם פורסמו עבודות. <a href="/">אפשר להתחיל בתכנון פרויקט</a>
         </p>
         {% endfor %}
       </section>

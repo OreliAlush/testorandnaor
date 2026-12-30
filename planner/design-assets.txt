@@ -1,0 +1,11 @@
+Original website photography concepts generated with built-in ImageGen.
+Paths are relative to the repository root.
+
+planner/static/planner/pergolas.jpg
+Portrait 4:5 editorial architectural photo of a modern Israeli limestone villa patio with a slim black pergola, warm oak slats casting striped sunlight on ivory lounge seating, olive tree, lush garden and blue sky. Natural late afternoon, refined, photorealistic. No people or text.
+
+planner/static/planner/kitchens.jpg
+Portrait 4:5 editorial architectural photograph of a modern Israeli kitchen, oak cabinetry, travertine island, black pendants, olive branches, warm sunlight. No people or text.
+
+planner/static/planner/renovations.jpg
+Portrait 4:5 editorial architectural photograph of a newly renovated Mediterranean living room with warm oak, white plaster, ivory linen sofa, framed abstract art, sunny garden beyond black steel windows. No people or text.

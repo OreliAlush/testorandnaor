@@ -5,7 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>הבקשה של {{ item.name }} | {{ business.name }}</title>
-    <link rel="stylesheet" href="{% static 'planner/portal.css' %}?v=20260918">
+    <link rel="stylesheet" href="{% static 'planner/portal.css' %}?v=guided1">
   </head>
   <body class="portal">
     <main class="shell">
@@ -25,6 +25,7 @@
             <p>דחיפות: {{ item.urgency }} · תקציב: {{ item.budget|default:"לא נמסר" }} · מועד מועדף: {{ item.preferred_date|default:"לא נמסר" }}</p>
             {% for label, value in configuration.items %}{% if value %}<p>{{ label }}: {% if label == 'תוספות' %}{{ value|join:", " }}{% else %}{{ value }}{% endif %}</p>{% endif %}{% endfor %}
             <h2>מידות שנמסרו</h2>
+            {% if item.work_area %}<p>שטח / כמות משוערת {{ item.work_area }}</p>{% endif %}
             <p>{{ item.measurement_method|default:"ללא מדידה" }} · {{ item.measurement_confidence }}</p>
             {% if item.estimated_width or item.estimated_length or item.estimated_height %}
             <p>רוחב {{ item.estimated_width|default:"—" }} מ׳ · אורך {{ item.estimated_length|default:"—" }} מ׳ · גובה {{ item.estimated_height|default:"—" }} מ׳</p>

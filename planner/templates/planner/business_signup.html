@@ -1,56 +1,15 @@
-<!doctype html>
+{% load static %}<!doctype html>
 <html lang="he" dir="rtl">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>הרשמת עסק</title>
-    <style>
-      body {
-        background: #182019;
-        color: #f5f1e8;
-        font-family: Arial;
-      }
-      .box {
-        max-width: 500px;
-        margin: 30px auto;
-        padding: 25px;
-        background: #263129;
-        border-radius: 16px;
-      }
-      label {
-        display: block;
-        margin: 12px 0;
-      }
-      input {
-        width: 100%;
-        box-sizing: border-box;
-        padding: 10px;
-        margin-top: 5px;
-      }
-      .cats {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-      }
-      .cats label {
-        background: #182019;
-        padding: 8px;
-        border-radius: 8px;
-      }
-      button {
-        padding: 13px;
-        background: #e9ae50;
-        border: 0;
-        border-radius: 9px;
-        font-weight: bold;
-      }
-      .error {
-        color: #ffb1a1;
-      }
-    </style>
+    <link rel="stylesheet" href="{% static 'planner/portal.css' %}?v=guided1">
   </head>
-  <body>
-    <main class="box">
+  <body class="portal">
+    <main class="shell" style="max-width:560px">
+      <header class="topbar"><a class="logo" href="/">OrProServices</a></header>
+      <section class="card">
       <h1>פתיחת חשבון עסקי</h1>
       {% if error %}
       <p class="error">{{ error }}</p>
@@ -74,6 +33,7 @@
         </div>
         <br /><button>פתיחת חשבון</button>
       </form>
+      </section>
     </main>
   </body>
 </html>

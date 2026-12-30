@@ -9,90 +9,140 @@
       href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800;900&family=Rubik:wght@500;700;900&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="{% static 'planner/home.css' %}?v=20261103" />
-    <link rel="stylesheet" href="{% static 'planner/studio.css' %}?v=20261103-1" />
+    <link rel="stylesheet" href="{% static 'planner/planner.css' %}?v=1">
   </head>
-  <body class="home">
-    <section class="hero">
-      <nav class="nav">
-        <a class="brand" href="/">{{ site.brand_name }}</a>
-        <div class="navlinks">
-          {% if not client_link %}<a href="#categories">תחומי שירות</a><a href="#how">איך זה עובד</a>{% endif %}
-          <a href="{% url 'experts' %}">המומחים שלנו</a>{% for page in menu_pages %}<a href="{% url 'content_page' page.slug %}"
-            >{{ page.title }}</a
-          >{% endfor %}<a
-            class="business-link"
-            href="{% url 'business_login' %}"
-            >כניסה לבעלי עסקים</a
-          >
-        </div>
-      </nav>
-      <div class="hero-inner assistant-layout">
-        <div class="assistant-copy">
-          {% if client_link %}
-          <span class="kicker">{{ client_link.business.name }} · {{ client_link.category.name }}</span>
-          <h1>היי {{ client_link.customer_name|default:"וברוכים הבאים" }},<br /><em>בואו נכין את הפרויקט.</em></h1>
-          <p>{{ client_link.label }} — התמונות והפרטים יועברו ישירות אל {{ client_link.business.name }}.</p>
-          {% else %}
-          <span class="kicker">פרגולות · שיפוצים · הבית שלכם</span>
-          <h1>מרעיון קטן.<br /><em>למקום שטוב לחיות בו.</em></h1>
-          <p>מתכננים פרגולה או שינוי בבית? בואו נבין יחד מה צריך, נכיר את השטח ונכין בקשה לבעל המקצוע.</p>
-          <p class="assistant-note">ללא התחייבות · בעל העסק מאשר מידות לפני הצעת המחיר</p>
-          {% endif %}
-          <div class="studio-materials" aria-label="תכנון, חומרים וביצוע"><span>01 / מתכננים</span><span>02 / מצלמים</span><span>03 / מקבלים הצעה</span></div>
-          <svg class="studio-sketch" viewBox="0 0 420 180" aria-hidden="true" fill="none">
-            <path d="M40 141 224 174 385 98 205 66Z" fill="#e5ded2"/>
-            <g stroke="#a8774f" stroke-width="7" stroke-linejoin="round"><path d="M85 137V55L248 81V164M85 55 217 17 362 43V110M248 81 362 43M217 17V94"/><path d="m111 47 161 25m-132-34 160 25m-129-34 158 25m-128-34 158 25"/></g>
-            <path d="m52 155 180 31m-193-23 7-17m180 48 7-17M382 120l-123 57" stroke="#6f7770" stroke-width="1" stroke-dasharray="4 5"/>
-            <g stroke="#3e4841" stroke-width="2"><path d="m140 112 58 10v22m-58-32v23m-10-31 78 13-10 7-58-10Z"/><path d="m292 114 24 4v20m-24-24v16"/></g>
+  <body>
+    <header>
+      <nav class="wrap">
+        <a class="brand" href="/" dir="ltr">{{ site.brand_name }}
+          <svg width="39" height="37" viewBox="0 0 40 38" fill="none" aria-hidden="true">
+            <path d="M3 33V14L20 4l17 10v19M11 33V18l9-5 9 5v15M20 22v11" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>
           </svg>
+        </a>
+        <div class="links" id="links">
+          <a href="{% url 'services' %}">תחומי שירות</a>
+          <button type="button" id="how">איך זה עובד?</button>
+          <a href="{% url 'experts' %}">המומחים שלנו</a>
+          {% for page in menu_pages %}<a href="{% url 'content_page' page.slug %}">{{ page.title }}</a>{% endfor %}
         </div>
-        <form id="assistant-form" class="assistant-chat" method="post" enctype="multipart/form-data">
-          {% csrf_token %}
-          <input type="hidden" name="service_type" />
-          <input type="hidden" name="style" value="נאסף בשיחה עם OrPro Assist" />
-          <input type="hidden" name="description" />
-          <input type="hidden" name="city" />
-          <input type="hidden" name="address" />
-          <input type="hidden" name="estimated_width" />
-          <input type="hidden" name="estimated_length" />
-          <input type="hidden" name="estimated_height" />
-          <input type="hidden" name="measurement_method" value="מידות שנמסרו בשיחה" />
-          <input type="hidden" name="name" />
-          <input type="hidden" name="phone" />
-          <input type="hidden" name="email" />
-          <div class="assistant-head"><span class="assistant-avatar">OP</span><span><b>הפרויקט שלכם מתחיל כאן</b><small>OrPro Assist · עוזר איסוף פרטי הפרויקט</small></span><span class="assistant-private">בקצב שלכם</span></div>
-          <div id="assistant-progress" class="assistant-progress">01 / מכירים את הפרויקט</div>
-          <p class="assistant-local-note">כתבו במילים שלכם. אם פרט לא יהיה ברור, נשאל שוב. בסוף תוכלו לבדוק ולתקן הכול.</p>
-          <div id="assistant-messages" class="assistant-messages" aria-live="polite"></div>
-          <div id="assistant-quick-options" class="assistant-quick-options" aria-label="בחירה מהירה"></div>
-          <p id="assistant-error" class="assistant-error" role="alert" hidden></p>
-          <div class="assistant-upload" hidden>
-            <label class="project-photo-label">📷 קודם מצלמים את הפרויקט<input id="assistant-photos" name="measurement_photos" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" multiple /></label>
-            <small>צלמו 3–5 תמונות: מבט כללי, אזור העבודה, בעיה/קיר/תשתית מקרוב.</small>
-            <label class="project-photo-label inspiration-label">תמונת השראה או פרגולה שאהבתם<input id="assistant-inspiration" type="file" accept="image/jpeg,image/png,image/webp" multiple /></label>
-            <small>תמונות הדוגמה יסומנו כהשראה, בנפרד מצילומי השטח.</small>
-            <button id="assistant-scan-start" class="assistant-scan-start" type="button">✨ סריקה מודרכת עם המצלמה</button>
-            <p id="assistant-photo-count" class="assistant-photo-count">עדיין לא נוספו תמונות פרויקט.</p>
-            <div id="assistant-photo-preview" class="assistant-photo-preview"></div>
-            <button id="assistant-photos-done" class="assistant-photos-done" type="button">סיימתי להעלות צילומי פרויקט ←</button>
-            <p class="assistant-divider">רוצים גם מידות משוערות?</p>
-            <small>צילום השטח אינו מפיק מידות אוטומטית. אפשר להמשיך בלי מדידה ולתאם אותה עם בעל העסק.</small>
-            <button id="assistant-ar-start" class="assistant-ar-start" type="button">📐 מדידה דרך מצלמת AR</button>
-            <button id="assistant-a4-start" class="assistant-ar-start" type="button">📄 מדידה מצילום עם דף A4</button>
-            <button id="assistant-skip-photo" type="button">אין לי תמונות כרגע</button>
+        <a class="business" href="{% url 'business_login' %}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="14" rx="3"/><path d="M8 7V4h8v3M3 12q9 4 18 0M12 13v3"/></svg>
+          כניסה לעסקים
+        </a>
+        <button id="menu" type="button" aria-controls="links" aria-expanded="false" aria-label="תפריט">☰</button>
+      </nav>
+    </header>
+    <main class="wrap">
+      <form id="assistant-form" method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+        <noscript>כדי לתכנן פרויקט יש להפעיל JavaScript בדפדפן.</noscript>
+        {% if client_link %}<p class="invite">שלום {{ client_link.customer_name }} · {{ client_link.label }}<br>הבקשה תועבר ישירות אל {{ client_link.business.name }}</p>{% endif %}
+        <ol id="progress" aria-label="שלבי הבקשה"></ol>
+        <div class="step-meta"><span id="counter"></span><span id="selected"></span></div>
+        <h1 id="title" tabindex="-1"></h1>
+        <p id="hint"></p>
+        <section data-page="0" hidden>
+          <fieldset id="categories" aria-label="בחירת תחום"></fieldset>
+        </section>
+        <section data-page="1" hidden>
+          <div id="spec"></div>
+          <label>תיאור נוסף של העבודה <small>לא חובה</small>
+            <textarea name="details" maxlength="1500" rows="3" placeholder="מה חשוב לכם בתוצאה הסופית?"></textarea>
+          </label>
+        </section>
+        <section data-page="2" hidden>
+          <div class="uploads">
+            <label class="drop">＋ הוספת תמונות שטח<input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+            <button id="assistant-scan-start" type="button">צילום מודרך במצלמה</button>
           </div>
-          <section id="assistant-review" class="assistant-review" hidden>
-            <h2>בדיקה אחרונה לפני השליחה</h2>
-            <div id="assistant-review-fields"></div>
-            <button id="assistant-confirm" type="button">אישור ושליחת הבקשה</button>
-            <button id="assistant-edit" type="button">חזרה לתמונות</button>
-          </section>
-          <div class="assistant-compose"><label class="assistant-quick-upload" title="הוספת תמונות">📷<input id="assistant-quick-photos" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" multiple /></label><input id="assistant-input" type="text" autocomplete="off" placeholder="כתבו כאן... או בחרו אפשרות למעלה" /><button id="assistant-send" type="button" aria-label="שליחה">↑</button></div>
-          <noscript><p>כדי להשתמש בצ׳אט יש להפעיל JavaScript בדפדפן.</p></noscript>
-        </form>
-      </div>
-    </section>
+          <label class="file-link">הוספת תמונת השראה בנפרד<input id="inspiration" type="file" multiple accept="image/jpeg,image/png,image/webp"></label>
+          <p class="fine">עד 12 תמונות JPG, PNG או WebP, עד 10MB לכל תמונה. עדיף לצלם מכמה זוויות, בלי אנשים ופרטים מזהים.</p>
+          <div id="gallery"></div>
+          <h2>מידות במטרים <small>לא חובה</small></h2>
+          <div class="dimensions">
+            <label>רוחב<input name="estimated_width" type="number" min="0.01" max="9999.99" step="0.01" inputmode="decimal" placeholder="—"></label>
+            <label>אורך<input name="estimated_length" type="number" min="0.01" max="9999.99" step="0.01" inputmode="decimal" placeholder="—"></label>
+            <label>גובה<input name="estimated_height" type="number" min="0.01" max="9999.99" step="0.01" inputmode="decimal" placeholder="—"></label>
+          </div>
+          <p id="area"></p>
+          <p class="fine">להערכה אוטומטית צלמו את גבולות השטח לצד עצם במידה ידועה. אפשר להמשיך גם בלי מדידה.</p>
+          <label>קנה מידה בתמונה <small>אם ידוע</small><input name="reference" maxlength="140" placeholder="למשל, רוחב האריח בתמונה 60 ס״מ"></label>
+          <button id="analyze" class="outline" type="button" disabled>✧ הערכת מידות מהתמונות</button>
+          <p id="analysis" role="status"></p>
+          <details>
+            <summary>כלי מדידה נוספים</summary>
+            <button id="assistant-ar-start" class="outline" type="button">מדידת AR במכשיר תומך</button>
+            <button id="assistant-a4-start" class="outline" type="button">כיול בעזרת דף A4</button>
+          </details>
+          <p id="camera-status" role="status"></p>
+          <p class="fine">בלחיצה על הערכה יישלחו עד שישה צילומי שטח ופרטי התכנון ל־OpenAI לניתוח. תמונות השראה אינן משמשות למדידה.</p>
+        </section>
+        <section data-page="3" class="fields" hidden>
+          <label>שם מלא<input name="name" maxlength="100" value="{{ client_link.customer_name|default:'' }}" autocomplete="name" required></label>
+          <label>טלפון<input name="phone" type="tel" maxlength="30" autocomplete="tel" placeholder="050-1234567" required></label>
+          <label>עיר או יישוב<input name="city" maxlength="100" autocomplete="address-level2" required></label>
+          <label>רחוב ומספר <small>לא חובה</small><input name="address" maxlength="200" autocomplete="street-address"></label>
+          <label>דוא״ל לקבלת ההצעה <small>לא חובה</small><input name="email" type="email" maxlength="254" autocomplete="email"></label>
+          <label>מועד מועדף <small>לא חובה</small><input name="preferred_date" type="date"></label>
+        </section>
+        <section data-page="4" hidden>
+          <div id="summary"></div>
+          <div class="tool">
+            <h2>איך הפרויקט יכול להיראות?</h2>
+            <p class="fine" id="visual-note"></p>
+            <button id="visualize" type="button" class="outline">✧ יצירת הדמיית AI</button>
+            <p id="visual-status" role="status"></p>
+            <img id="visual" alt="הדמיה להמחשה בלבד" hidden>
+            <label id="include-visual" hidden><input type="checkbox" id="attach" name="attach"> צירוף ההדמיה לבקשה</label>
+          </div>
+          <button type="button" class="outline full" id="open-chat" aria-expanded="false" aria-controls="chat">יש משהו להוסיף? פתיחת צ׳אט עם AI</button>
+          <div id="chat" class="tool" hidden>
+            <h2>שיחה עם OrPro Assist</h2>
+            <p class="fine">בשליחת הודעה, המפרט, עד שני צילומי שטח והשיחה יועברו ל־OpenAI. פרטי הקשר מהטופס אינם נשלחים. רק הערה שתבחרו לצרף תעבור לעסק.</p>
+            <div id="messages" role="log"></div>
+            <div class="compose">
+              <input id="question" maxlength="1200" aria-label="הודעה לעוזר" placeholder="כתבו שאלה או בקשה נוספת">
+              <button type="button" id="send">שליחה</button>
+            </div>
+            <p id="chat-status" role="status"></p>
+          </div>
+          <label>הערה לבעל המקצוע <small>לא חובה</small>
+            <textarea name="note" rows="2" maxlength="1600" placeholder="כאן אפשר להוסיף או לערוך את ההערה לפני השליחה"></textarea>
+          </label>
+          <label class="consent"><input type="checkbox" name="reviewed" value="yes" required>
+            <span>אני מאשר/ת להעביר את הפרטים והתמונות ל{{ client_link.business.name|default:"בעלי המקצוע בתחום" }} ולמנהל האתר. המידות וההדמיה הן אומדן להמחשה בלבד. הצעת מחיר תינתן על ידי בעל המקצוע בכפוף לבדיקה בשטח.</span>
+          </label>
+        </section>
+        <p id="error" role="alert" hidden></p>
+        <div id="actions" hidden>
+          <button id="back" type="button">→ חזרה</button>
+          <button id="next" class="primary" type="submit"></button>
+        </div>
+        <div id="trust" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6Z M8 12l3 3 5-6"/></svg>
+          ללא התחייבות · הפרטים יועברו לבעל המקצוע רק באישורכם
+        </div>
+      </form>
+      <aside aria-label="גלריית השראה">
+        <img id="scene" src="{% static 'planner/pergolas.jpg' %}" alt="פרגולה בחצר" fetchpriority="high">
+        <div class="caption">
+          <div><small>השראה לפרויקט</small><strong id="scene-title">פרגולה בגוון עץ טבעי</strong></div>
+          <div class="arrows">
+            <button type="button" aria-label="תמונה קודמת" id="prev-scene">→</button>
+            <button type="button" aria-label="תמונה הבאה" id="next-scene">←</button>
+          </div>
+        </div>
+      </aside>
+    </main>
+    <dialog id="guide">
+      <button type="button" aria-label="סגירה" id="close-guide">×</button>
+      <h2>איך זה עובד?</h2>
+      <ol>
+        <li>בוחרים תחום ומפרט. אפשר לחזור ולשנות כל בחירה.</li>
+        <li>מצרפים תמונות ומידות אם יש. בסיכום אפשר ליצור הדמיה ולהתייעץ עם העוזר.</li>
+        <li>מאשרים את הפרטים ושולחים לבעל המקצוע לבדיקה ולהכנת הצעה.</li>
+      </ol>
+    </dialog>
     <section id="ar-measurement" class="ar-measurement" hidden>
       <canvas id="ar-canvas"></canvas>
       <div class="ar-crosshair" aria-hidden="true">＋</div>
@@ -111,7 +161,7 @@
       <div class="a4-card">
         <div class="a4-head"><span class="assistant-avatar">OP</span><div><b>מדידה בעזרת דף A4</b><p id="a4-status">צלמו את השטח כשדף A4 מונח על אותו משטח שאותו מודדים.</p></div><button id="a4-close" type="button">×</button></div>
         <div id="a4-camera" class="a4-camera"><video id="a4-video" autoplay playsinline muted></video><div class="a4-guide">הניחו דף A4 על המשטח וצַלמו</div><button id="a4-capture" type="button">● צילום לסריקה</button></div>
-        <label class="a4-gallery">או בחרו תמונה קיימת<input id="a4-photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" /></label>
+        <label class="a4-gallery">או בחרו תמונה קיימת<input id="a4-photo" type="file" accept="image/jpeg,image/png,image/webp" /></label>
         <canvas id="a4-canvas" hidden></canvas>
         <div id="a4-actions" class="a4-actions" hidden><button data-a4-dimension="width" type="button">שמור כרוחב</button><button data-a4-dimension="length" type="button">שמור כאורך</button><button id="a4-reset" type="button">התחל מחדש</button></div>
         <p class="a4-note">חשוב: דף ה־A4 ושתי נקודות המדידה חייבים להיות על אותו מישור. המידה היא הערכה שדורשת אישור של בעל העסק.</p>
@@ -121,47 +171,11 @@
       <div class="a4-card">
         <div class="a4-head"><span class="assistant-avatar">OP</span><div><b>סריקת הפרויקט</b><p id="scan-status">נצלם כמה זוויות כדי שבעל העסק יבין את השטח היטב.</p></div><button id="scan-close" type="button">×</button></div>
         <div class="a4-camera"><video id="scan-video" autoplay playsinline muted></video><div id="scan-prompt" class="a4-guide">צילום 1 מתוך 4: תמונה כללית של השטח</div><button id="scan-capture" type="button">● צילום</button></div>
-        <p class="a4-note">אין צורך למדוד. הבוט רק ינחה אתכם לצלם את הזוויות החשובות.</p>
+        <p class="a4-note">אין צורך למדוד. עקבו אחרי הנחיות הצילום.</p>
       </div>
     </section>
-    {% if not client_link %}<main>
-      <section class="categories" id="categories">
-        <span class="section-label">מה צריך בבית?</span>
-        <h2>בחרו תחום והתחילו נכון.</h2>
-        <div class="cards">
-          {% for category in categories %}<a
-            class="service-card"
-            href="{% url 'category_request' category.slug %}"
-            ><span class="icon">{{ category.icon }}</span
-            ><strong>{{ category.name }}</strong
-            ><small>{{ category.description }}</small></a
-          >{% endfor %}
-        </div>
-      </section>
-      <section class="how" id="how">
-        <span class="section-label">פשוט, שקוף, מסודר</span>
-        <h2>איך זה עובד?</h2>
-        <div class="steps">
-          <article class="step">
-            <span>01</span>
-            <h3>בוחרים תחום</h3>
-            <p>מגדירים שירות וסוג עבודה.</p>
-          </article>
-          <article class="step">
-            <span>02</span>
-            <h3>ממלאים פרויקט</h3>
-            <p>בחירות, מידות, תוספות ותמונות.</p>
-          </article>
-          <article class="step">
-            <span>03</span>
-            <h3>מקבלים הצעה</h3>
-            <p>בעל העסק מקבל את הפרטים המדויקים.</p>
-          </article>
-        </div>
-      </section>
-    </main>{% endif %}
-    <footer class="footer">{{ site.footer_text }}</footer>
+    <footer class="wrap">{{ site.footer_text }}</footer>
     {{ assistant_config|json_script:"assistant-config" }}
-    <script src="{% static 'planner/home_assistant.js' %}?v=20261103-local1"></script>
+    <script src="{% static 'planner/home_assistant.js' %}?v=guided-1"></script>
   </body>
 </html>
