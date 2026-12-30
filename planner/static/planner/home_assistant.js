@@ -279,7 +279,7 @@
     showError("");
     if (field.name === "attach") control("reviewed").checked = false;
     if (field.name === "note") {
-      resetVisual();
+      if (visualFile) $("visual-status").textContent = "ההערה השתנתה. אפשר לשמור את ההדמיה הקיימת או ליצור הדמיה חדשה.";
       control("reviewed").checked = false;
     }
     if (step === 3) control("reviewed").checked = false;

@@ -6,6 +6,8 @@ from django.conf import settings
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 
+from .project_ai import allow_ai
+
 logger = logging.getLogger(__name__)
 
 FIELDS = ("project", "purpose", "placement", "floor", "crane", "design", "roofing", "electricity", "location", "details", "name")
@@ -206,6 +208,8 @@ def understand_answer(request):
         if not isinstance(known, dict):
             raise ValueError()
         payload["known"] = {key: value[:4000] for key, value in known.items() if key in FIELDS and isinstance(value, str)}
-        return JsonResponse(ai_interpret(payload) or interpret(payload))
+        if allow_ai(request, 'review', 24):
+            return JsonResponse(ai_interpret(payload) or interpret(payload))
+        return JsonResponse(interpret(payload))
     except (ValueError, TypeError):
         return JsonResponse({"message": "הודעה לא תקינה. נסו שוב."}, status=400)

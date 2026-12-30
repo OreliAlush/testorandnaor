@@ -77,7 +77,7 @@
         invitation.request.get_roof_type_display }}<br /><b>צבע:</b> {{
         invitation.request.color }}{% if invitation.request.lighting %} · כולל
         תאורה{% endif %}{% if invitation.request.space_photo %}<br /><a
-          href="{{ invitation.request.space_photo.url }}"
+          href="{% url 'invitation_image' invitation.token %}"
           target="_blank"
           >צפייה בתמונת השטח</a
         >{% endif %}

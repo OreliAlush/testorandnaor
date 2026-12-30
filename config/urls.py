@@ -1,7 +1,6 @@
 from django.contrib import admin
 from django.urls import path
-from django.conf import settings
-from django.conf.urls.static import static
+from planner.media_views import media_image, invitation_image
 from django.contrib.auth import views as auth_views
 from planner.views import business_dashboard, business_request, business_signup, category_request, client_request, configurator, content_page, create_client_link, experts, general_offer, home, offer, offer_thanks, public_direct_offer, public_general_offer, services, thanks, update_offer_status
 from planner.intake import assistant_submit, offer_image, request_photo, ai_measurements, ai_visualization
@@ -9,6 +8,8 @@ from planner.project_ai import review_chat
 from planner.conversation import understand_answer
 
 urlpatterns = [
+    path("media/<path:path>", media_image, name="media_image"),
+    path("הצעה/<uuid:token>/תמונה/", invitation_image, name="invitation_image"),
     path("admin/", admin.site.urls),
     path("", home, name="home"),
     path("בקשה/שליחה/", assistant_submit, name="assistant_submit"),
@@ -38,6 +39,3 @@ urlpatterns = [
     path("הצעה/כללית/<uuid:token>/", public_general_offer, name="public_general_offer"),
     path("לעסקים/סטטוס/<str:offer_type>/<uuid:token>/<str:status>/", update_offer_status, name="update_offer_status"),
 ]
-
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

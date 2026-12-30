@@ -4,7 +4,10 @@ import dj_database_url
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-change-this-secret-key")
-DEBUG = os.environ.get("DEBUG", "True").lower() == "true"
+ON_RENDER = bool(os.environ.get("RENDER_EXTERNAL_HOSTNAME") or os.environ.get("RENDER"))
+DEBUG = os.environ.get("DEBUG", "False" if ON_RENDER else "True").lower() == "true"
+SESSION_COOKIE_SECURE = ON_RENDER
+CSRF_COOKIE_SECURE = ON_RENDER
 ALLOWED_HOSTS = [host for host in os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if host]
 
 INSTALLED_APPS = [

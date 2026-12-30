@@ -12,7 +12,7 @@ from django.db import DatabaseError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from .models import Business, ClientRequestLink, DirectOffer, GeneralOffer, GeneralRequest, MeasurementImage, ServiceCategory, ServiceRequest
+from .models import ContentPage, Business, ClientRequestLink, DirectOffer, GeneralOffer, GeneralRequest, MeasurementImage, ServiceCategory, ServiceRequest
 
 
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aN1sAAAAASUVORK5CYII=")
@@ -269,3 +269,17 @@ class IntakeFlowTests(TestCase):
         self.assertContains(page, "כולל פינוי")
         self.assertContains(page, "הדמיית AI")
         self.assertNotContains(page, "שיחה פרטית")
+
+    @override_settings(DEBUG=False)
+    def test_media_only_published_images_are_public(self):
+        result = self.submit(direct=True, data=self.payload(measurement_photos=[photo()]))
+        item = ServiceRequest.objects.get(pk=result.json()["requestId"])
+        private = item.measurement_images.get().image.url
+        self.assertEqual(self.client.get(private).status_code, 404)
+        page = ContentPage.objects.create(title="גלריה", slug="gallery", cover_image=photo())
+        self.assertEqual(self.client.get(page.cover_image.url).status_code, 200)
+        page.is_published = False
+        page.save()
+        self.assertEqual(self.client.get(page.cover_image.url).status_code, 404)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(private).status_code, 200)
