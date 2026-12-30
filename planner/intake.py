@@ -88,6 +88,7 @@ def chat_context(link=None):
         "assistant_config": {
             "understandUrl": reverse("understand_answer"),
             "aiMeasurementsUrl": reverse("ai_measurements"),
+            "aiVisualizationUrl": reverse("ai_visualization"),
             "submitUrl": reverse("client_request", args=[link.token]) if link else reverse("assistant_submit"),
             "submissionId": str(uuid.uuid4()),
             "customerName": link.customer_name if link else "",
@@ -217,6 +218,30 @@ def ai_measurements(request):
     if not images:
         return JsonResponse({"available": False, "message": "לא התקבלו תמונות לניתוח."}, status=400)
     return JsonResponse(estimate_measurements_with_ai(images))
+
+
+@require_POST
+def ai_visualization(request):
+    """Create a concept image from the collected project description."""
+    if not getattr(settings, "OPENAI_API_KEY", ""):
+        return JsonResponse({"available": False, "message": "הדמיית AI תופעל לאחר הגדרת מפתח OpenAI בשרת."})
+    try:
+        from openai import OpenAI
+        client = OpenAI(api_key=settings.OPENAI_API_KEY, timeout=60.0)
+        description = (request.POST.get("description") or "פרויקט שיפוץ לבית")[:3000]
+        result = client.images.generate(
+            model="gpt-image-1", quality="low", size="1024x1024",
+            prompt=("Create a realistic architectural concept visualization for this home renovation project. "
+                    "Keep the existing building context plausible, use natural daylight, and no text or people. "
+                    "This is a concept only, not a construction drawing. Project: " + description),
+        )
+        item = result.data[0]
+        if getattr(item, "b64_json", None):
+            return JsonResponse({"available": True, "image": f"data:image/png;base64,{item.b64_json}"})
+        return JsonResponse({"available": False, "message": "לא התקבלה תמונת הדמיה."})
+    except Exception:
+        logger.exception("OpenAI visualization failed")
+        return JsonResponse({"available": False, "message": "ההדמיה לא הצליחה כרגע. אפשר להמשיך עם הבקשה והתמונות."})
 
 
 def client_chat(request, token):

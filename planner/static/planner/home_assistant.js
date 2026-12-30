@@ -207,6 +207,28 @@
     const summary = document.createElement("p");
     summary.textContent = `${projectFiles.length} תמונות יצורפו לבקשה. יעד: ${config.businessName || "בעלי המקצוע הפעילים בתחום הנבחר"}.`;
     reviewFields.appendChild(summary);
+    const visualButton = document.createElement("button");
+    visualButton.type = "button";
+    visualButton.className = "assistant-visualize-button";
+    visualButton.textContent = "✨ צור הדמיית AI ראשונית";
+    const visualStatus = document.createElement("p");
+    visualStatus.className = "measurement-note";
+    const visualPreview = document.createElement("img");
+    visualPreview.className = "assistant-visual-preview";
+    visualPreview.alt = "הדמיית AI ראשונית של הפרויקט";
+    visualPreview.hidden = true;
+    visualButton.addEventListener("click", async () => {
+      visualButton.disabled = true; visualButton.textContent = "מכין הדמיה…";
+      const payload = new URLSearchParams({ description: [data.project, data.details, data.design, data.roofing, data.purpose, data.placement].filter(Boolean).join("; ") });
+      try {
+        const response = await fetch(config.aiVisualizationUrl, { method: "POST", body: payload, credentials: "same-origin", headers: { "X-CSRFToken": form.elements.namedItem("csrfmiddlewaretoken").value } });
+        const result = await response.json();
+        if (result.available && result.image) { visualPreview.src = result.image; visualPreview.hidden = false; visualStatus.textContent = "הדמיה להמחשה בלבד — אינה תכנית ביצוע."; }
+        else visualStatus.textContent = result.message || "ההדמיה אינה זמינה כרגע.";
+      } catch (_) { visualStatus.textContent = "ההדמיה אינה זמינה כרגע, אפשר להמשיך לשליחת הבקשה."; }
+      visualButton.disabled = false; visualButton.textContent = "✨ צור הדמיה מחדש";
+    });
+    reviewFields.append(visualButton, visualStatus, visualPreview);
     const measured = ["width", "length", "height"].filter((key) => data[key]);
     if (measured.length) {
       const note = document.createElement("p");
